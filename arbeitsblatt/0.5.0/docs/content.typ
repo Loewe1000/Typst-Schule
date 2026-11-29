@@ -345,11 +345,14 @@ Ohne Theme zeichnet das Paket `gentle-clues` die Kästen wie bis 0.3.x. Ein Them
   [`"leiste"`], [Leiste in der Fachfarbe an der Außenkante mit Kürzel und Seitenzahl],
   [`"riso"`], [Zweifarbdruck-Optik (Fachfarbe und Pink), versetzter Titel, Raster],
   [`"bauhaus"`], [geometrisch: Kreis, Quadrat, Dreieck als Nummern],
+  [`"siegel"`], [geheimnisvoll wie ein altes Dokument: Wachssiegel als Nummern, Schreibmaschine, Titel in Caesar-Verschlüsselung],
 )
 
 Gemeinsam in allen Themes: die Fachfarbe aus dem Klassenkürzel (`MA` blau, `PH` orange, `IF` grün, `CH` violett, `BI` grün, `NW` türkis, `DE` rot, `EN` magenta; `accent` setzt eine eigene), die Zeile „Fach · Klasse" über dem Titel, Kürzel, Seitenzahl und Aufgabennummer als gefüllte Marken, Lösungen in Grün. Aufgaben ohne Titel bekommen ihre Nummer neben die erste Zeile. Kurze Aufgaben (unter 9 cm) werden mit einem Theme nicht über den Seitenwechsel gerissen. Ausdrücklich gesetzte Schriftparameter (`font`, `font-size` …) haben Vorrang vor dem Theme.
 
-Dieselbe Aufgabe in vier Themes:
+Eine Ausnahme bei der Farbe macht `"siegel"` (seit 0.5.0): Sein Siegelrot gehört zum Bild wie die Big Caslon, darum nimmt es die Fachfarbe nicht. Ein `accent:` in einer anderen Farbe gilt trotzdem. Unter dem Titel steht der Titel ein zweites Mal, um drei Stellen nach Caesar verschoben; das passt zu einem Einstieg in die Kryptologie oder zu einem Escape Room. Das passende Folien-Theme heißt in `@preview/typstage` ebenfalls `siegel`. Die drei Schriften Big Caslon, Iowan Old Style und American Typewriter gehören zu macOS und werden nicht mitgeliefert.
+
+Dieselbe Aufgabe in fünf Themes:
 
 #example(theme: "klar", ```typ
 #set-options(solutions: "in-place")
@@ -381,6 +384,14 @@ Dieselbe Aufgabe in vier Themes:
   #teilaufgabe[$4 "m" =$ #luecke[400] cm #loesung[400 cm]]
 ]
 #memo[Von Meter zu Zentimeter: mal 100.]
+```)
+
+#example(theme: "siegel", ```typ
+#set-options(solutions: "in-place")
+#aufgabe(title: [Caesar knacken])[
+  #teilaufgabe[Entschlüsseln Sie PDULD: #luecke[MARIA] #loesung[MARIA]]
+]
+#memo[Beim Verschlüsseln wird aus dem Klartext ein Geheimtext.]
 ```)
 
 `showcase/render.sh` im Paketordner setzt ein ganzes Beispielblatt in allen Themes.

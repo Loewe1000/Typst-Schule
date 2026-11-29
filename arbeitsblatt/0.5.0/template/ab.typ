@@ -4,7 +4,7 @@
   title: [Titel],
   class: "MA-05",
   print: true,
-  // theme: "klar",          // klar | atlas | skizze | labor | kontur | leiste | riso | bauhaus
+  // theme: "klar",          // klar | atlas | skizze | labor | kontur | leiste | riso | bauhaus | siegel
   // solutions: "at-end",    // none | "in-place" | "after-task" | "at-end" | "only"
   // points: "all",          // none | "tasks" | "subtasks" | "all"
   // Bündel-Export (typst compile --features bundle --format bundle):
