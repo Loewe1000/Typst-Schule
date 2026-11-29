@@ -15,8 +15,8 @@
 #import "@preview/fontawesome:0.6.0": fa-icon
 #import "@schule/aufgaben:0.5.0" as aufgaben
 #import "internal.typ": (
-  badge, callout-style, class-accent, copyright-code, outside-aligned, palette, plain-text, shadow-block, shadow-box,
-  side-margins, solution-inline, subject-accents, subject-line, subject-names,
+  badge, callout-style, class-accent, copyright-code, outside-aligned, palette, parse-class, plain-text, shadow-block,
+  shadow-box, side-margins, solution-inline, subject-accents, subject-line, subject-names,
 )
 
 // Der QR-Code aus `copyright-url` neben einem Element der Kopfzeile. Ohne
@@ -1035,6 +1035,175 @@
   )
 }
 
+// ─── siegel ──────────────────────────────────────────────────────────────────
+// Geheimnisvoll wie ein altes Dokument: Überschriften in Big Caslon, Marken als
+// Wachssiegel, Schreibmaschine für Fachzeile und Teilaufgaben, unter dem Titel
+// eine Doppellinie und der Titel in Caesar-Verschlüsselung. Das Siegelrot
+// gehört zum Bild, darum gilt die Fachfarbe hier nicht; `accent:` ändert es.
+// Das Blatt bleibt weiß (tonerfreundlich), Pergament gibt es nur in Kästen.
+
+#let siegel(accent: auto, class: none) = {
+  // `arbeitsblatt` reicht die Fachfarbe schon aufgelöst herein; nur eine
+  // andere Farbe gilt als ausdrückliches `accent:`.
+  let sheet-accent = if accent == auto or accent == class-accent(class) { rgb("#8f1d1d") } else { accent }
+  let display-font = "Big Caslon"
+  let typewriter = "American Typewriter"
+  let ink = rgb("#2b2017")
+  let parchment = rgb("#f4ecd9")
+  let muted = rgb("#6e5d48")
+  let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+  // Caesar um drei Stellen; was kein Buchstabe von A bis Z ist, bleibt
+  let caesar(value) = {
+    let s = plain-text(value)
+    if s == none { return none }
+    upper(s).clusters().map(c => {
+      let i = alphabet.position(c)
+      if i == none { c } else { alphabet.at(calc.rem(i + 3, 26)) }
+    }).join()
+  }
+  // Wachssiegel: unregelmäßiger Rand, eingeprägter Ring. Die Form ist fest.
+  // Ziffern in der Schreibmaschine: die Eins der Big Caslon ist eine
+  // Mediävalziffer und von einem I kaum zu unterscheiden.
+  let seal(size: 1em, font: typewriter, body) = text(size, box(width: 2.3em, height: 2.3em, baseline: 0.75em, {
+    let r = 1.04em
+    let c = 1.15em
+    place(top + left, polygon(fill: sheet-accent, stroke: none, ..range(40).map(i => {
+      let w = i / 40 * 360deg
+      let f = 1 + 0.05 * calc.sin(i * 2.7) + 0.03 * calc.sin(i * 5.3 + 1.2)
+      (c + r * f * calc.cos(w), c + r * f * calc.sin(w))
+    })))
+    place(center + horizon, circle(radius: 0.8em, fill: sheet-accent.darken(10%), stroke: 0.07em + sheet-accent.lighten(22%)))
+    place(center + horizon, text(font: font, 0.9em, weight: 400, fill: parchment, top-edge: "bounds", bottom-edge: "bounds", body))
+  }))
+  // Raute in Siegelrot vor einer kräftigen und einer feinen Linie
+  let rule(color: ink) = grid(
+    columns: (auto, 1fr),
+    column-gutter: 4pt,
+    align: horizon,
+    rotate(45deg, rect(width: 4pt, height: 4pt, fill: sheet-accent)),
+    stack(spacing: 1.6pt, line(length: 100%, stroke: 0.9pt + color), line(length: 100%, stroke: 0.35pt + color)),
+  )
+  (
+    name: "siegel",
+    font: "Iowan Old Style",
+    math-font: "Fira Math",
+    font-size: 10.5pt,
+    title-font-size: 21pt,
+    margin: (bottom: 1.8cm),
+    header-top: 1.1cm,
+    header-ascent: 0.8cm,
+    header: (title: none, class: none, copyright-url: none, font-size: auto) => {
+      let font-size = if font-size == auto { 21pt } else { font-size }
+      set par(justify: false)
+      // Ins Siegel passt nur das Fach; die Klasse steht in der Fachzeile.
+      let subject = parse-class(class).subject
+      let mark = if subject != none { subject } else if class not in (none, "") { class }
+      let secret = caesar(title)
+      // Ein Stapel statt loser Blöcke: sonst käme der Absatzabstand dazu.
+      stack(
+        grid(
+          columns: (1fr, auto),
+          column-gutter: 1em,
+          align: (left + bottom, right + horizon),
+          stack(
+            spacing: 0.6em,
+            if subject-line(class) != none { text(font: typewriter, 7.5pt, tracking: 0.12em, fill: sheet-accent, upper(subject-line(class))) },
+            text(font: display-font, font-size, weight: 500, fill: ink, title),
+          ),
+          with-copyright(copyright-url, if mark != none { seal(mark, size: 12pt, font: display-font) }),
+        ),
+        v(0.55em),
+        rule(),
+        ..if secret not in (none, "") { (v(0.7em), text(font: typewriter, 6.5pt, tracking: 0.3em, fill: muted, secret)) },
+      )
+    },
+    footer: (duplex: true) => outside-aligned(duplex: duplex, n => seal(str(n), size: 8pt)),
+    task-marker: task-number => move(dy: -0.62em, seal(str(task-number), size: 0.95em)),
+    task-marker-width: 2.85em,
+    task: (marker: none, title: none, icons: (), points: none, large: true) => {
+      set par(justify: false)
+      let head-size = if large { 1.25em } else { 1.1em }
+      block(width: 100%, grid(
+        columns: (auto, auto, 1fr, auto),
+        column-gutter: 0.6em,
+        align: horizon,
+        if marker != none { seal(marker, size: head-size * 0.78) },
+        text(font: display-font, head-size, weight: 500, fill: ink, {
+          if icons.len() > 0 { text(fill: sheet-accent, icons.join(h(0.3em))); h(0.4em) }
+          title
+        }),
+        line(length: 100%, stroke: (paint: muted.lighten(45%), thickness: 0.5pt, dash: "dotted")),
+        if points != none { text(font: typewriter, 0.85em, fill: sheet-accent, points) },
+      ))
+    },
+    subtask: marker => text(font: typewriter, 0.95em, fill: sheet-accent, marker),
+    solution: (title: none, body) => block(
+      width: 100%,
+      breakable: true,
+      fill: palette.green.lighten(94%),
+      stroke: (left: 2pt + palette.green),
+      inset: (left: 11pt, rest: 8pt),
+      solution-inline(title: title, body, marker-style: t => text(font: typewriter, 0.9em, fill: palette.green.darken(25%), t)),
+    ),
+    solution-heading: title => block(above: 1.8em, below: 1em, width: 100%, {
+      text(font: display-font, 1.35em, weight: 500, fill: ink, title)
+      v(0.2em)
+      rule(color: palette.green.darken(15%))
+    }),
+    material-heading: title => block(above: 1.6em, below: 0.9em, text(font: display-font, 1.15em, weight: 500, fill: sheet-accent, title)),
+    callout: (kind: "info", title: none, accent: auto, breakable: false, width: auto, body) => {
+      let style = callout-style(kind, worksheet-accent: sheet-accent, accent: accent)
+      let heading = if title != none {
+        block(below: 0.6em, sticky: true, text(font: typewriter, 0.8em, tracking: 0.12em, fill: style.accent.darken(10%), {
+          fa-icon(style.icon-name, solid: true)
+          h(0.5em)
+          upper(title)
+        }))
+      }
+      let width = if width == auto { 100% } else { width }
+      if kind == "memo" {
+        // Merke: ein Pergamentblatt mit doppeltem Rahmen
+        block(
+          width: width,
+          breakable: breakable,
+          fill: parchment.lighten(40%),
+          stroke: 1.1pt + style.accent,
+          outset: 0pt,
+          inset: 3pt,
+          above: 1.2em,
+          below: 1.2em,
+          block(width: 100%, breakable: breakable, stroke: 0.4pt + style.accent, inset: (x: 11pt, y: 9pt), { heading; body }),
+        )
+      } else {
+        block(
+          width: width,
+          breakable: breakable,
+          stroke: (left: 1.6pt + style.accent),
+          inset: (left: 12pt, y: 3pt),
+          above: 1.2em,
+          below: 1.2em,
+          { heading; body },
+        )
+      }
+    },
+    setup: body => {
+      show heading.where(level: 1): it => block(above: 1.6em, below: 0.9em, text(font: display-font, 1.55em, weight: 500, fill: ink, it.body))
+      show heading.where(level: 2): it => block(above: 1.7em, below: 0.9em, sticky: true, grid(
+        columns: (auto, auto, 1fr),
+        column-gutter: 0.5em,
+        align: horizon,
+        rotate(45deg, rect(width: 0.32em, height: 0.32em, fill: sheet-accent)),
+        text(font: display-font, 1.3em, weight: 500, fill: ink, it.body),
+        line(length: 100%, stroke: 0.5pt + muted.lighten(40%)),
+      ))
+      show heading.where(level: 3): it => block(above: 1.2em, below: 0.6em, text(font: display-font, 1.05em, weight: 500, fill: sheet-accent, it.body))
+      set table(stroke: 0.5pt + rgb("#b9a27a"))
+      set list(marker: box(baseline: -0.15em, rotate(45deg, rect(width: 0.3em, height: 0.3em, fill: sheet-accent))))
+      body
+    },
+  )
+}
+
 // ─── Verzeichnis ─────────────────────────────────────────────────────────────
 
 /// Die eingebauten Themes: Name → Theme-Funktion `(accent: auto, class: none) => dictionary`.
@@ -1047,4 +1216,5 @@
   leiste: leiste,
   riso: riso,
   bauhaus: bauhaus,
+  siegel: siegel,
 )
