@@ -36,3 +36,5 @@ ammeter
 voltmeter
 motor
 generator
+# Legespiele
+trimino
