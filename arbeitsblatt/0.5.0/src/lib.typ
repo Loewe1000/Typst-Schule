@@ -8,7 +8,8 @@
 // ── Eigenes ──────────────────────────────────────────────────────────────────
 #import "worksheet.typ": arbeitsblatt, arbeitsblatt-einzeln
 #import "helpers.typ": (
-  canvas, conditional-pagebreak, icon-link, lsg, luecke, minipage, num, qr-box, qr-code, qty, unit, workspace,
+  ankreuztabelle, canvas, conditional-pagebreak, icon-link, lsg, luecke, minipage, num, qr-box, qr-code, qty, tabelle, unit,
+  workspace,
 )
 #import "callouts.typ": (
   abstract, conclusion, danger, error, example, experiment, goal, idea, info, memo, notify, question, success, tip,

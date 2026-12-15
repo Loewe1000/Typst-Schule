@@ -269,6 +269,111 @@ Die Hauptstadt von Frankreich ist #luecke[Paris].
 #lsg(fallback: liniert(2))[Die Graphen sind an der $y$-Achse gespiegelt.]
 ```)
 
+= Tabellen zum Ausfüllen
+
+`tabelle` setzt eine Tabelle mit grauer Kopfzeile und feinen Linien, alles linksbündig. Die Kopfzeile steht in `header`; daraus ergibt sich die Zahl der gleich breiten Spalten. Die Zellen folgen zeilenweise wie bei `table`. Lösungen stehen mit `lsg[…]` direkt in den Zellen: Im Blatt bleiben sie leer, in der Lösung sind sie ausgefüllt, und die Tabelle verschiebt sich dabei nicht.
+
+#example(```typ
+#tabelle(header: ([Stoff], [Dichte in g/cm³], [schwimmt?]), rows: 3,
+  [Holz], lsg[0,5], lsg[ja],
+  [Eisen], lsg[7,9], lsg[nein],
+)
+
+#set-options(solutions: "in-place")
+#tabelle(header: ([Stoff], [Dichte in g/cm³], [schwimmt?]), rows: 3,
+  [Holz], lsg[0,5], lsg[ja],
+  [Eisen], lsg[7,9], lsg[nein],
+)
+```)
+
+`rows` legt fest, wie viele Zeilen unter dem Kopf stehen; fehlende Zellen bleiben leer. Eine leere Zeile ist mindestens so hoch wie eine Textzeile.
+
+== Zeilenhöhe zum Hineinschreiben
+
+`row-height` ist eine *Mindesthöhe*. Eine Zeile wächst mit ihrem Inhalt, eine lange Lösung läuft also nicht über die Linie. Darum genügt eine Tabelle für Blatt und Lösung. Die Kopfzeile ist so hoch wie die übrigen Zeilen.
+
+#example(```typ
+#set-options(solutions: "in-place")
+#tabelle(header: ([Beobachtung], [Erklärung]), rows: 2, row-height: 1.2cm,
+  [Der Löffel wird warm.],
+  lsg[Wärme wird vom Tee über das Metall bis zum Griff geleitet; Metall ist ein guter Wärmeleiter.],
+)
+```)
+
+== Kopfspalte, Titel, Streifen
+
+#example(```typ
+#tabelle(columns: (auto, 1fr, 1fr, 1fr), header-column: true, striped: true,
+  title: [Messreihe: Fallrinne],
+  [$t$ in s], [0], [1], [2],
+  [$s$ in m], lsg[0], lsg[0,4], lsg[1,6],
+  [$v$ in m/s], [], [], [],
+)
+```)
+
+- `header-column: true` setzt die erste Spalte wie die Kopfzeile.
+- `title` ist eine Leiste über allen Spalten, etwa der Name einer Tabelle oder Messreihe.
+- `striped: true` hinterlegt jede zweite Zeile hellgrau.
+- Ohne `header` braucht die Tabelle `columns`, wie bei `table`: `columns: 3` sind drei Spalten, so breit wie ihr Inhalt; `(auto, 1fr, 1fr)` eine schmale und zwei breite.
+
+== Zeilen als Listen, Zellen über mehrere Spalten
+
+Eine Zeile darf als Liste stehen; so lassen sich Daten an einer Stelle sammeln. `table.cell(colspan: …)`, `table.cell(rowspan: …)` und `table.hline()` gehen wie bei `table`.
+
+#example(```typ
+#let stoffe = (([Kupfer], [8,9]), ([Aluminium], [2,7]))
+#tabelle(
+  header: ([Stoff], table.cell(colspan: 2)[Dichte]),
+  columns: (1fr, auto, 1fr), font-size: 10pt,
+  ..stoffe.map(((name, wert)) => (name, wert, [g/cm³])),
+)
+```)
+
+Die Linien kommen aus dem Theme (`set table(stroke: …)`), ohne Theme sind sie fein und grau. `stroke`, `fill`, `inset` und `align` überschreiben die Vorgabe wie bei `table`. Eine lange Tabelle läuft über den Seitenumbruch, Titel und Kopf wiederholen sich; mit `breakable: false` bleibt sie zusammen.
+
+== Ankreuzen
+
+`ankreuztabelle` setzt links die Aussagen und rechts je Wahlmöglichkeit ein Kästchen. Das Kreuz steht nur in der Lösung; die Tabelle ist in Blatt und Lösung gleich groß. Jede Zeile ist eine Liste aus Aussage und richtiger Antwort. Ohne `choices` heißen die Spalten „richtig“ und „falsch“, die Antwort ist dann `true` oder `false`.
+
+#example(```typ
+#ankreuztabelle(number: true,
+  ([Strom fließt nur im geschlossenen Stromkreis.], true),
+  ([Kupfer leitet den Strom besser als Eisen.], true),
+  ([Eine Batterie erzeugt Elektronen.], false),
+)
+
+#set-options(solutions: "in-place")
+#ankreuztabelle(number: true,
+  ([Strom fließt nur im geschlossenen Stromkreis.], true),
+  ([Kupfer leitet den Strom besser als Eisen.], true),
+  ([Eine Batterie erzeugt Elektronen.], false),
+)
+```)
+
+Mit `choices` gibt es beliebig viele Spalten. Die Antwort ist dann eine der Wahlmöglichkeiten, eine Liste für mehrere Kreuze oder `none` für eine Zeile ohne Kreuz, etwa eine Vermutung:
+
+#example(```typ
+#set-options(solutions: "in-place")
+#ankreuztabelle(choices: ([Wärme], [Licht], [Bewegung]),
+  header: ([Gerät], [Wärme], [Licht], [Bewegung]),
+  ([Glühlampe], ([Licht], [Wärme])),
+  ([Ventilator], [Bewegung]),
+  ([Föhn], ([Wärme], [Bewegung])),
+)
+
+#ankreuztabelle(choices: ([wird heller], [bleibt gleich], [wird dunkler]),
+  header: none, columns: (3.5cm, 1fr, 1fr, 1fr),
+  ([Vermutung], none),
+  ([Beobachtung], [wird dunkler]),
+)
+```)
+
+`header: auto` setzt „Aussage“ und die Wahlmöglichkeiten, `none` lässt den Kopf weg. `row-height`, `striped`, `font-size` und `breakable` wirken wie bei `tabelle`.
+
+#tip[Richtige und falsche Aussagen nicht abwechselnd anordnen, sonst lässt sich die Lösung am Muster ablesen.]
+
+#tip[Für Messreihen mit Größe, Einheit und Werten in Zeilen gibt es `messwerttabelle` aus `@schule/physik`; auch dort stehen Lösungen mit `lsg[…]` in den Zellen.]
+
 = Arbeitsflächen
 
 Der Baustein `kariert` setzt Kästchen, `liniert` Schreiblinien (Paket `patterns`). Als `workspace:` einer Aufgabe oder Teilaufgabe oder in `workspace[…]` entfallen sie mit `workspaces: false`; die vordefinierte Lösungsfassung schaltet sie ab.
@@ -1005,8 +1110,8 @@ Die Kopfparameter von `arbeitsblatt` und `arbeitsblatt-einzeln` stehen einmal in
   read("../src/helpers.typ"),
   name: "helpers",
   only: (
-    "luecke", "lsg", "workspace", "minipage", "conditional-pagebreak", "qr-code", "qr-box", "icon-link", "canvas", "qty",
-    "num", "unit",
+    "luecke", "lsg", "tabelle", "ankreuztabelle", "workspace", "minipage", "conditional-pagebreak", "qr-code", "qr-box", "icon-link",
+    "canvas", "qty", "num", "unit",
   ),
   sort: false,
 )

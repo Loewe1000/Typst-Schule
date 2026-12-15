@@ -493,3 +493,413 @@
     },
   )
 }
+
+// Zahl der Rasterplätze einer Zelle: `table.cell(colspan: 2, rowspan: 3)`
+// belegt sechs, Linien (`table.hline`, `table.vline`) keinen.
+#let cell-span(cell) = {
+  if type(cell) != content { return 1 }
+  if cell.func() == table.cell { return cell.at("colspan", default: 1) * cell.at("rowspan", default: 1) }
+  if cell.func() in (table.hline, table.vline) { return 0 }
+  1
+}
+
+// Breite einer Zelle in Spalten (für die Spaltenzahl aus `header`).
+#let cell-width(cell) = {
+  if type(cell) == content and cell.func() == table.cell { return cell.at("colspan", default: 1) }
+  if type(cell) == content and cell.func() in (table.hline, table.vline) { return 0 }
+  1
+}
+
+// Wendet `wrap` auf den Inhalt einer Zelle an; eine `table.cell` behält ihre
+// Einstellungen (colspan, fill …), Linien bleiben unverändert.
+#let map-cell(cell, wrap) = {
+  if type(cell) == content and cell.func() == table.cell {
+    let fields = cell.fields()
+    let body = fields.remove("body")
+    table.cell(..fields, wrap(body))
+  } else if type(cell) == content and cell.func() in (table.hline, table.vline) {
+    cell
+  } else {
+    wrap(cell)
+  }
+}
+
+// Zahlen und Text werden zu Inhalt. Eine leere Zelle (`none`, `[]`) bekommt
+// unsichtbar die Höhe einer Textzeile, damit eine leere Zeile nicht zusammenfällt.
+#let empty-cell = hide[0]
+#let to-cell(value) = {
+  if value == none or value == [] { empty-cell } else if type(value) in (int, float, decimal) { [#value] } else if (
+    type(value) == str
+  ) { [#value] } else { value }
+}
+
+// Oberer und unterer Innenabstand aus `inset` (Länge oder Dictionary wie bei `table`).
+#let vertical-inset(inset) = {
+  if type(inset) != dictionary { return (inset, inset) }
+  let rest = inset.at("rest", default: 0pt)
+  let y = inset.at("y", default: rest)
+  (inset.at("top", default: y), inset.at("bottom", default: y))
+}
+
+/// Eine Tabelle zum Ausfüllen: Kopfzeile, leere oder vorgegebene Zellen und
+/// Lösungen in den Zellen.
+///
+/// Die Kopfzeile steht in `header`; daraus ergibt sich die Spaltenzahl. Die
+/// Zellen folgen zeilenweise wie bei `table`; eine Zeile darf auch als Liste
+/// stehen. Fehlende Zellen bleiben leer, `rows` legt die Zahl der Zeilen unter
+/// dem Kopf fest. `row-height` ist eine Mindesthöhe: Eine Zeile wächst mit
+/// ihrem Inhalt, eine längere Lösung läuft also nicht über. So genügt eine
+/// Tabelle für Blatt und Lösung: `lsg[…]` in den Zellen.
+///
+/// ```typ
+/// #tabelle(header: ([Stoff], [Dichte in g/cm³]), rows: 3, row-height: 1cm,
+///   [Wasser], lsg[1,0],
+///   [Eisen], lsg[7,9],
+/// )
+/// #tabelle(
+///   columns: (auto, 1fr, 1fr), header-column: true, striped: true,
+///   title: [Messreihe 1],
+///   [$t$ in s], [0], [5],
+///   [$s$ in m], lsg[0], lsg[12],
+/// )
+/// ```
+///
+/// - header (none, array): Inhalte der Kopfzeile; fett und grau hinterlegt, wiederholt sich nach einem Seitenumbruch
+/// - columns (auto, int, array): Spalten wie bei `table`; `auto` = so viele gleich breite Spalten, wie `header` Zellen hat
+/// - rows (auto, int): Zahl der Zeilen unter dem Kopf; fehlende Zellen bleiben leer. `auto` = so viele, wie die Zellen füllen
+/// - row-height (auto, length): Mindesthöhe jeder Zeile einschließlich der Kopfzeile; `auto` = so hoch wie der Inhalt
+/// - title (none, content, str): Leiste über allen Spalten, etwa der Name einer Tabelle oder Messreihe
+/// - header-column (bool): die erste Spalte wie die Kopfzeile setzen (fett, grau)
+/// - striped (bool): jede zweite Zeile unter dem Kopf hellgrau hinterlegen
+/// - align (alignment, array, function): Ausrichtung in den Zellen wie bei `table`
+/// - font-size (auto, length): Schriftgröße in der Tabelle; `auto` = wie der umgebende Text
+/// - inset (length, dictionary): Innenabstand der Zellen wie bei `table`
+/// - stroke (auto, none, length, color, stroke, dictionary, function): Linien wie bei `table`; `auto` = die
+///   Linien des Themes, ohne Theme feine graue Linien
+/// - fill (auto, none, color, array, function): Hintergrund wie bei `table`; `auto` = Titel, Kopf und
+///   Kopfspalte grau, mit `striped` Streifen
+/// - breakable (bool): die Tabelle darf über einen Seitenumbruch laufen
+/// - ..cells (arguments): die Zellen, zeilenweise; eine Zeile darf als Liste stehen
+/// -> content
+#let tabelle(
+  header: none,
+  columns: auto,
+  rows: auto,
+  row-height: auto,
+  title: none,
+  header-column: false,
+  striped: false,
+  align: left + horizon,
+  font-size: auto,
+  inset: (x: 0.5em, y: 0.4em),
+  stroke: auto,
+  fill: auto,
+  breakable: true,
+  ..cells,
+) = {
+  let function = "tabelle"
+  check-named(
+    package-name,
+    function,
+    cells,
+    renamed: (
+      kopf: "header",
+      kopfzeile: "header",
+      spalten: "columns",
+      zeilen: "rows",
+      leer: "rows",
+      empty-rows: "rows",
+      hoehe: "row-height",
+      zeilenhoehe: "row-height",
+      min-height: "row-height",
+      titel: "title",
+      kopfspalte: "header-column",
+      zebra: "striped",
+      ausrichtung: "align",
+      groesse: "font-size",
+      size: "font-size",
+    ),
+    allowed: (
+      "header", "columns", "rows", "row-height", "title", "header-column", "striped", "align", "font-size", "inset",
+      "stroke", "fill", "breakable",
+    ),
+  )
+  check-type(package-name, function, "header", header, (none, array), example: "([Name], [Wert])")
+  check-type(package-name, function, "columns", columns, (auto, int, array), example: "(auto, 1fr, 1fr)")
+  check-type(package-name, function, "rows", rows, (auto, int), example: "4")
+  check-type(package-name, function, "row-height", row-height, (auto, length), example: "1cm")
+  check-type(package-name, function, "title", title, (none, content, str), example: "[Messreihe 1]")
+  check-type(package-name, function, "header-column", header-column, bool)
+  check-type(package-name, function, "striped", striped, bool)
+  check-type(package-name, function, "align", align, (alignment, array, std.function), example: "left + horizon")
+  check-type(package-name, function, "font-size", font-size, (auto, length), example: "10pt")
+  check-type(package-name, function, "inset", inset, (length, dictionary), example: "(x: 0.5em, y: 0.4em)")
+  check-type(
+    package-name,
+    function,
+    "stroke",
+    stroke,
+    (auto, none, length, color, gradient, std.stroke, dictionary, std.function),
+    example: "0.5pt + gray",
+  )
+  check-type(package-name, function, "fill", fill, (auto, none, color, gradient, array, std.function), example: "luma(240)")
+  check-type(package-name, function, "breakable", breakable, bool)
+  if type(rows) == int and rows < 0 { fail(function, "`rows` muss 0 oder größer sein") }
+  if title == "" { fail(function, "`title: \"\"` – für „kein Titel\" `none` schreiben oder weglassen") }
+
+  let header-cells = if header == none { () } else { header.map(to-cell) }
+  // Spaltenzahl
+  let count = if columns == auto {
+    if header == none {
+      fail(function,
+        "ohne `header` braucht die Tabelle `columns` – zum Beispiel `columns: 3` oder `columns: (auto, 1fr, 1fr)`",
+      )
+    }
+    header-cells.map(cell-width).sum(default: 0)
+  } else if type(columns) == int { columns } else { columns.len() }
+  if count < 1 { fail(function, "die Tabelle braucht mindestens eine Spalte") }
+  let column-sizes = if columns == auto { (1fr,) * count } else { columns }
+
+  // Zellen: eine Liste ist eine Zeile
+  let body-cells = cells.pos().map(cell => if type(cell) == array { cell } else { (cell,) }).flatten().map(to-cell)
+  let used = body-cells.map(cell-span).sum(default: 0)
+  let body-rows = calc.ceil(used / count)
+  if rows != auto {
+    if used > rows * count {
+      fail(function,
+        "`rows: " + str(rows) + "` fasst " + str(rows * count) + " Zellen, es stehen aber " + str(used)
+          + " da – `rows` erhöhen oder weglassen",
+      )
+    }
+    body-rows = rows
+  }
+  body-cells += (empty-cell,) * (body-rows * count - used)
+
+  let header-rows = calc.ceil(header-cells.map(cell-span).sum(default: 0) / count)
+  let title-rows = if title == none { 0 } else { 1 }
+  let first-body-row = title-rows + header-rows
+
+  // Mindesthöhe: eine unsichtbare Strebe neben dem Inhalt jeder Zelle
+  let (inset-top, inset-bottom) = vertical-inset(inset)
+  let vertical(x, y, cell) = {
+    let a = if type(cell) == content and cell.func() == table.cell and cell.has("align") { cell.align } else if (
+      type(align) == array
+    ) { align.at(calc.rem(x, align.len())) } else if type(align) == std.function { align(x, y) } else { align }
+    if type(a) == alignment and a.y != none { a.y } else { top }
+  }
+  let strut(x, y, cell) = {
+    if row-height == auto { return cell }
+    map-cell(cell, body => grid(
+      columns: (0pt, auto),
+      align: vertical(x, y, cell),
+      box(height: row-height - inset-top - inset-bottom), body,
+    ))
+  }
+  // Setzt Zellen ab Zeile `start` und vergibt Spalte und Zeile für Ausrichtung und Kopfspalte.
+  let place-cells(list, start, emphasize) = {
+    let (x, y) = (0, start)
+    let placed = ()
+    for cell in list {
+      let span = cell-width(cell)
+      let styled = if emphasize or (header-column and x == 0 and span > 0) { map-cell(cell, strong) } else { cell }
+      placed.push(if span > 0 { strut(x, y, styled) } else { styled })
+      x += span
+      if x >= count { x = 0; y += 1 }
+    }
+    placed
+  }
+
+  let title-fill = luma(228)
+  let header-fill = luma(240)
+  let stripe-fill = luma(245)
+  let default-fill = (x, y) => {
+    if y < title-rows { title-fill } else if y < first-body-row { header-fill } else if header-column and x == 0 {
+      header-fill
+    } else if striped and calc.odd(y - first-body-row) { stripe-fill }
+  }
+
+  let head = ()
+  if title != none {
+    head.push(table.cell(colspan: count, std.align(left + horizon, strong(to-cell(title)))))
+  }
+  head += place-cells(header-cells, title-rows, true)
+
+  let body = place-cells(body-cells, first-body-row, false)
+  let result = context {
+    let themed = aufgaben.internal.theme-state.get() != none
+    let line = if stroke != auto { stroke } else if themed { none } else { 0.5pt + luma(150) }
+    set text(size: font-size) if font-size != auto
+    set par(justify: false)
+    table(
+      columns: column-sizes,
+      align: align,
+      inset: inset,
+      fill: if fill == auto { default-fill } else { fill },
+      // Mit Theme und `stroke: auto` gelten die Linien aus `set table` des Themes.
+      ..if not (stroke == auto and themed) { (stroke: line) },
+      ..if head.len() > 0 { (table.header(..head),) },
+      ..body,
+    )
+  }
+  if breakable { result } else { block(breakable: false, result) }
+}
+
+// Ankreuzkästchen; `checked` setzt das Kreuz. Gleiche Größe mit und ohne Kreuz,
+// damit sich Blatt und Lösung nicht verschieben.
+#let cross-box(checked) = box(
+  width: 0.85em,
+  height: 0.85em,
+  baseline: 0.1em,
+  stroke: 0.6pt + luma(70),
+  if checked {
+    let ink = 1.1pt + black
+    place(std.line(start: (18%, 18%), end: (82%, 82%), stroke: ink))
+    place(std.line(start: (18%, 82%), end: (82%, 18%), stroke: ink))
+  },
+)
+
+/// Eine Tabelle zum Ankreuzen: links die Aussagen, rechts je Wahlmöglichkeit
+/// ein Kästchen. Das Kreuz steht nur in der Lösung.
+///
+/// Jede Zeile ist eine Liste aus Aussage und richtiger Antwort. Die Antwort ist
+/// eine der Wahlmöglichkeiten aus `choices`, bei zwei Wahlmöglichkeiten auch
+/// `true` (die erste) oder `false` (die zweite), eine Liste für mehrere
+/// Kreuze oder `none` für kein Kreuz (etwa eine Vermutung).
+///
+/// ```typ
+/// #ankreuztabelle(number: true,
+///   ([Strom fließt nur im geschlossenen Stromkreis.], true),
+///   ([Eine Batterie erzeugt Elektronen.], false),
+/// )
+/// #ankreuztabelle(choices: ([Leiter], [Isolator]),
+///   ([Kupfer], [Leiter]),
+///   ([Glas], [Isolator]),
+/// )
+/// ```
+///
+/// - choices (array): die Wahlmöglichkeiten, je eine Spalte mit Kästchen
+/// - header (auto, none, array): Kopfzeile; `auto` = „Aussage“ und die Wahlmöglichkeiten, `none` = keine
+/// - number (bool): die Aussagen nummerieren
+/// - columns (auto, array): Spalten wie bei `table`; `auto` = Aussage breit, Kästchenspalten so schmal wie ihr Kopf
+/// - row-height (auto, length): Mindesthöhe jeder Zeile
+/// - striped (bool): jede zweite Zeile hellgrau hinterlegen
+/// - font-size (auto, length): Schriftgröße in der Tabelle
+/// - breakable (bool): die Tabelle darf über einen Seitenumbruch laufen
+/// - ..items (arguments): die Zeilen, je `(Aussage, Antwort)`
+/// -> content
+#let ankreuztabelle(
+  choices: ([richtig], [falsch]),
+  header: auto,
+  number: false,
+  columns: auto,
+  row-height: auto,
+  striped: false,
+  font-size: auto,
+  breakable: true,
+  ..items,
+) = {
+  let function = "ankreuztabelle"
+  check-named(
+    package-name,
+    function,
+    items,
+    renamed: (
+      optionen: "choices",
+      auswahl: "choices",
+      options: "choices",
+      kopf: "header",
+      koepfe: "choices",
+      nummer: "number",
+      nummeriert: "number",
+      numbered: "number",
+      spalten: "columns",
+      hoehe: "row-height",
+      zeilenhoehe: "row-height",
+      groesse: "font-size",
+      size: "font-size",
+      zebra: "striped",
+    ),
+    allowed: ("choices", "header", "number", "columns", "row-height", "striped", "font-size", "breakable"),
+  )
+  check-type(package-name, function, "choices", choices, array, example: "([richtig], [falsch])")
+  check-type(package-name, function, "header", header, (auto, none, array), example: "([Aussage], [stimmt], [stimmt nicht])")
+  check-type(package-name, function, "number", number, bool)
+  check-type(package-name, function, "columns", columns, (auto, array), example: "(1fr, 2cm, 2cm)")
+  check-type(package-name, function, "row-height", row-height, (auto, length), example: "0.8cm")
+  check-type(package-name, function, "striped", striped, bool)
+  check-type(package-name, function, "font-size", font-size, (auto, length), example: "10pt")
+  check-type(package-name, function, "breakable", breakable, bool)
+  if choices.len() == 0 { fail(function, "`choices` braucht mindestens eine Wahlmöglichkeit") }
+
+  let options = choices.map(to-cell)
+  let count = options.len() + if number { 2 } else { 1 }
+  let head = if header == auto {
+    (..if number { ([],) }, [Aussage], ..options)
+  } else { header }
+  if head != none and head.map(cell-width).sum(default: 0) != count {
+    fail(
+      function,
+      "`header` hat " + str(head.map(cell-width).sum(default: 0)) + " Zellen, die Tabelle aber " + str(count)
+        + " Spalten" + if number { " (mit Nummer)" } else { "" },
+    )
+  }
+  if columns != auto and columns.len() != count {
+    fail(function, "`columns` nennt " + str(columns.len()) + " Spalten, die Tabelle hat " + str(count))
+  }
+
+  // Antwort einer Zeile -> Liste der Spalten (Index in `options`), die ein Kreuz bekommen
+  let marked(index, answer) = {
+    let where = "Zeile " + str(index + 1) + ": "
+    if answer == none { return () }
+    if type(answer) == bool {
+      if options.len() != 2 {
+        fail(
+          function,
+          where + "`true`/`false` geht nur bei zwei Wahlmöglichkeiten – die Antwort als eine der `choices` angeben",
+        )
+      }
+      return if answer { (0,) } else { (1,) }
+    }
+    let answers = if type(answer) == array { answer } else { (answer,) }
+    answers.map(given => {
+      let found = options.position(option => option == to-cell(given))
+      if found == none {
+        fail(
+          function,
+          where + "die Antwort " + repr(given) + " ist keine der Wahlmöglichkeiten – erlaubt: "
+            + choices.map(repr).join(", "),
+        )
+      }
+      found
+    })
+  }
+
+  let cells = ()
+  for (index, row) in items.pos().enumerate() {
+    if type(row) != array or row.len() != 2 {
+      fail(
+        function,
+        "Zeile " + str(index + 1) + ": eine Zeile ist `(Aussage, Antwort)`, zum Beispiel `([Kupfer leitet.], true)`",
+      )
+    }
+    let (statement, answer) = row
+    let hits = marked(index, answer)
+    if number { cells.push([#(index + 1)]) }
+    cells.push(statement)
+    for column in range(options.len()) {
+      cells.push(context cross-box(has-solutions() and column in hits))
+    }
+  }
+
+  let centered = center + horizon
+  tabelle(
+    header: head,
+    columns: if columns == auto { (..if number { (auto,) }, 1fr, ..(auto,) * options.len()) } else { columns },
+    align: (..if number { (centered,) }, left + horizon, ..(centered,) * options.len()),
+    row-height: row-height,
+    striped: striped,
+    font-size: font-size,
+    breakable: breakable,
+    ..cells,
+  )
+}
