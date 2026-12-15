@@ -128,3 +128,5 @@ cut
 file
 copies
 copy
+striped
+choices

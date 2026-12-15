@@ -1,12 +1,17 @@
 #import "@schule/schuldocs:0.3.1": info, show-code, show-example, show-module, tip, warning
 #import "@preview/zap:0.4.0"
 #import "../src/lib.typ" as physik
+// Nur für das Beispiel „Lösungen in den Zellen": `lsg` und `set-options`
+// kommen im Arbeitsblatt aus @schule/arbeitsblatt bzw. @schule/aufgaben.
+#import "@schule/arbeitsblatt:0.5.0": lsg
+#import "@schule/aufgaben:0.5.0": set-options
 
 // Jedes Beispiel wird aus genau dem Quelltext gesetzt, der daneben steht:
 // kompiliert das Handbuch, kompiliert auch jedes Beispiel.
-#let scope = dictionary(physik) + (zap: zap)
+#let scope = dictionary(physik) + (zap: zap, lsg: lsg, set-options: set-options)
+// Jedes Beispiel beginnt ohne Lösungen, auch wenn ein früheres sie eingeschaltet hat.
 #let example(source, width: 14cm) = show-example(
-  rendered: eval(source.text, mode: "markup", scope: scope),
+  rendered: { set-options(solutions: none); eval(source.text, mode: "markup", scope: scope) },
   source: source,
   width: width,
 )
@@ -82,6 +87,21 @@ Erlaubt sind `none` (kein Vorsatz), `auto` und die Vorsätze `"Q"`, `"R"`, `"Y"`
   row-height: 9mm,
 )
 ```)
+
+== Lösungen in den Zellen
+
+Ein Datensatz nimmt statt Zahlen auch Inhalt an. Mit `lsg[…]` aus `@schule/arbeitsblatt` stehen die Werte nur in der Lösung; im Blatt bleiben die Zellen leer, und die Tabelle ist in beiden Fassungen gleich groß. So genügt eine Tabelle für Blatt und Lösung.
+
+#example(```typ
+#let t = datensatz((0, 1, 2, 3), name: "Zeit", unit: "s")
+#let s = datensatz((lsg[0], lsg[0,5], lsg[2,0], lsg[4,5]), name: "Weg", unit: "m")
+#messwerttabelle(t, s, row-height: 9mm)
+
+#set-options(solutions: "in-place")
+#messwerttabelle(t, s, row-height: 9mm)
+```)
+
+Inhalt steht so da, wie er geschrieben ist: Das Dezimalkomma setzt man selbst, `digits` wirkt darauf nicht. `berechnung` behandelt solche Zellen wie leere; eine berechnete Messreihe in der Lösung bekommt ihre Werte deshalb ebenfalls als `lsg[…]`.
 
 == Berechnete Messreihen
 
