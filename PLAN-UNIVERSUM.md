@@ -17,6 +17,7 @@ Diese Festlegungen gelten und gehen dem Rest des Textes vor, wo er abweicht.
 | 5 | **Monorepo.** |
 | 6 | Lizenz: `MIT`, bei `arbeitsblatt`, `klassenarbeit`, `flashcards` `MIT-0`. |
 | 7 | **`abbozza` (`mm-hathi`) komplett zurückgestellt**, auch nicht in Welle 3. |
+| 10 | **`operatoren` (`mm-operatoren`) vorerst nicht einreichen** (26.12.2026): Texte stammen aus der niedersächsischen Operatorenliste, Lizenz ungeklärt; italienische Fassung entfernt. Paket bleibt lokal gebaut; Einreichung erst nach Klärung (eigene Definitionen oder Erlaubnis). |
 | 8 | `blockst`, `typstage`, `brainroot` bleiben außerhalb der Familie. |
 | 9 | Der lokale Stand soll auf `main` zusammengeführt werden (Vorgehen offen, siehe Antwort im Chat). |
 
