@@ -10,4 +10,4 @@ keywords = ["Spickzettel", "Zusammenfassung", "Lernzettel", "cheat sheet", "summ
 categories = ["layout", "components"]
 disciplines = ["education"]
 compiler = "0.15.0"
-exclude = ["examples/", "*.pdf"]
+exclude = ["examples/", "assets/", "*.pdf"]

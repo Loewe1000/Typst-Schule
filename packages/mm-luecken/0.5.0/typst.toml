@@ -10,4 +10,4 @@ keywords = ["Lückentext", "Wortbank", "Arbeitsblatt", "Schule", "Unterricht", "
 categories = ["components", "text"]
 disciplines = ["education"]
 compiler = "0.15.0"
-exclude = ["examples/", "*.pdf"]
+exclude = ["examples/", "assets/", "*.pdf"]

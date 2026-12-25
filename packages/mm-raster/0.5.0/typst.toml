@@ -10,4 +10,4 @@ keywords = ["Kariert", "Liniert", "Schreibfeld", "Arbeitsblatt", "Schule", "squa
 categories = ["components", "layout"]
 disciplines = ["education"]
 compiler = "0.15.0"
-exclude = ["*.pdf"]
+exclude = ["*.pdf", "assets/"]

@@ -10,4 +10,4 @@ keywords = ["Aufgaben", "Teilaufgaben", "Lösungen", "Punkte", "Erwartungshorizo
 categories = ["components", "layout"]
 disciplines = ["education", "mathematics"]
 compiler = "0.15.0"
-exclude = ["examples/", "*.pdf"]
+exclude = ["examples/", "assets/", "*.pdf"]

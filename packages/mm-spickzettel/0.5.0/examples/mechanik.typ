@@ -38,8 +38,11 @@
     ]
   ][
     #topic(title: [Energie])[
-      #cell(title: [kinetisch])[$E_"kin" = 1/2 m v^2$]
-      #cell(title: [potenziell])[$E_"pot" = m g h$]
+      #cell-rows[
+        #cell(title: [kinetisch])[$E_"kin" = 1/2 m v^2$]
+      ][
+        #cell(title: [potenziell])[$E_"pot" = m g h$]
+      ]
     ]
   ][
     #topic(title: [Impuls])[
