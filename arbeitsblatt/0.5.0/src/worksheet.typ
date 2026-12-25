@@ -328,7 +328,8 @@
     )
 
     started-state.update(true)
-    if options.layout-fixes { layout-fixes-state.update(true) }
+    // Immer setzen: In der Vorschau aller Fassungen gälte sonst der Wert der vorigen.
+    layout-fixes-state.update(options.layout-fixes)
     aufgaben.internal.print-state.update(_ => print)
 
     // Metadaten für `typst query '<ab-meta>' --field value`. Immer
