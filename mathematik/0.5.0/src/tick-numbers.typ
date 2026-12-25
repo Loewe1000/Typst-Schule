@@ -114,8 +114,8 @@
         or taken.any(b => calc.abs(b.at(0) - mx) < (b.at(2) + w) / 2 + 0.05 and calc.abs(b.at(1) - my) < (b.at(3) + h) / 2 + 0.02)
     )
   }
-  // Findet eine Zahl nirgends Platz, entfällt sie, solange ihre Achse noch
-  // mehr als drei Zahlen hat; sonst steht sie am gewohnten Platz.
+  // Findet eine Zahl nirgends Platz, entfällt sie, solange an ihrer Achse noch
+  // mehr als drei Zahlen übrig sind; sonst steht sie am gewohnten Platz.
   let choose(candidates, taken, optional) = {
     let free = candidates.filter(box => not collides(box, taken))
     if free.len() > 0 { free.first() } else if optional { none } else { candidates.first() }
@@ -123,6 +123,7 @@
 
   let taken = boxes
   let numbers = ()
+  let (x-left, y-left) = (x-ticks.len(), y-ticks.len())
   for (position, value) in x-ticks {
     let (w, h) = extent(value, number-size)
     // Bei negativen Zahlen steht die Ziffer unter dem Strich, das Minus links davon
@@ -139,8 +140,8 @@
       }
       for d in (0.5, 0.9) { candidates.push((mx, my - d * h, w, h)) }
     }
-    let box = choose(candidates, taken, below and x-ticks.len() > 3)
-    if box != none {
+    let box = choose(candidates, taken, below and x-left > 3)
+    if box == none { x-left -= 1 } else {
       taken.push(box)
       numbers.push((box: box, body: number(value)))
     }
@@ -164,8 +165,8 @@
         candidates.push((right + a, position, w, h))
       }
     }
-    let box = choose(candidates, taken, beside and y-ticks.len() > 3)
-    if box != none {
+    let box = choose(candidates, taken, beside and y-left > 3)
+    if box == none { y-left -= 1 } else {
       taken.push(box)
       numbers.push((box: box, body: number(value)))
     }
