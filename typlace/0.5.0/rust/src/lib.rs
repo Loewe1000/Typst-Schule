@@ -82,13 +82,15 @@ struct Gewichte {
     stufen: [f64; 3],
     /// Faktor nach Anzahl der *genannten* Wünsche (einer, zwei, drei+).
     wunschzahl: [f64; 3],
+    /// Bonus für einen Wunsch über eine Person hinweg (zählt nicht als erfüllt).
+    nah: f64,
 }
 
 struct Aufgabe {
     plaetze: Vec<Platz>,
     schueler: Vec<Schueler>,
     gewichte: Gewichte,
-    beziehung: Vec<u8>, // 0 fern, 1 selber Tisch, 2 direkt benachbart
+    beziehung: Vec<u8>, // 0 fern, 1 selber Tisch, 2 direkt benachbart, 3 nah (ein Platz dazwischen)
     /// Wer ändert seine Punktzahl, wenn Schüler i den Platz wechselt?
     /// Gleiche Bauart und gleiche Reihenfolge wie `rueckwaerts` in
     /// bewertung.typ – erst alle, die ihn gewünscht haben, dann die
@@ -123,7 +125,7 @@ impl Aufgabe {
     fn wert(&self, p: usize, q: usize) -> f64 {
         match self.bez(p, q) {
             2 => self.gewichte.direkt,
-            1 => self.gewichte.tisch,
+            1 | 3 => self.gewichte.tisch,
             _ => 0.0,
         }
     }
@@ -149,10 +151,14 @@ impl Aufgabe {
                 continue;
             }
             let wert = self.wert(p, q as usize);
+            let rg = g.raenge[rang.min(2)];
             if wert <= 0.0 {
+                // Über eine Person hinweg: nur Bonus, kein erfüllter Wunsch
+                if g.nah > 0.0 && self.bez(p, q as usize) == 3 {
+                    sozial += rg * g.nah;
+                }
                 continue;
             }
-            let rg = g.raenge[rang.min(2)];
             let stufe = g.stufen[treffer.min(2)];
             sozial += rg * wert * stufe;
             treffer += 1;
@@ -494,6 +500,7 @@ fn lies(text: &str) -> Result<Aufgabe, String> {
         raenge: [l.f()?, l.f()?, l.f()?],
         stufen: [l.f()?, l.f()?, l.f()?],
         wunschzahl: [l.f()?, l.f()?, l.f()?],
+        nah: l.f()?,
     };
 
     let mut plaetze = Vec::with_capacity(np);
@@ -518,8 +525,11 @@ fn lies(text: &str) -> Result<Aufgabe, String> {
             } else {
                 let dr = plaetze[p].zeile - plaetze[q].zeile;
                 let dc = plaetze[p].spalte - plaetze[q].spalte;
-                if dr * dr + dc * dc <= 2 {
+                let d2 = dr * dr + dc * dc;
+                if d2 <= 2 {
                     2
+                } else if d2 <= 4 {
+                    3
                 } else {
                     1
                 }

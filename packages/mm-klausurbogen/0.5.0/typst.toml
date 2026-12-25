@@ -1,0 +1,13 @@
+[package]
+name = "mm-klausurbogen"
+version = "0.5.0"
+entrypoint = "src/lib.typ"
+authors = ["Alexander Schulz <@Loewe1000>", "Lukas Köhl"]
+license = "MIT"
+description = "Print A3 exam sheets with a results overprint from CSV."
+repository = "https://github.com/Loewe1000/Typst-Schule"
+keywords = ["Klausurbogen", "Klausur", "Klassenarbeit", "Ergebnisdruck", "Schule", "exam sheet", "exam", "grading", "A3", "teacher"]
+categories = ["components", "layout"]
+disciplines = ["education"]
+compiler = "0.15.0"
+exclude = ["examples/", "*.pdf"]

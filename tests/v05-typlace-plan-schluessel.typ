@@ -21,7 +21,7 @@ eintrag-ok #(
     and d.fulfilled.at(0).kind == "adjacent"
 )
 details-ok #(
-  d.keys().sorted() == ("constraints-violated", "fulfilled", "points", "position", "position-points", "position-violated", "violated")
+  d.keys().sorted() == ("constraints-violated", "fulfilled", "near", "points", "position", "position-points", "position-violated", "violated")
 )
 geometrie-ok #(
   ("matrix", "rows", "columns", "front", "seats", "tables", "zones", "relations").all(k => k in plan.geometry)

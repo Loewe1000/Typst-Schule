@@ -9,6 +9,11 @@
 ///   oder über Eck) oder am selben Gruppentisch weiter entfernt.
 ///   Der kleine Unterschied wirkt nur als Stichentscheid zwischen sonst
 ///   gleichwertigen Plänen.
+/// - `nah`: Bonus für einen Wunsch, dessen Person am selben Tisch einen
+///   Platz weiter sitzt (über eine Person hinweg), wenn er nicht schon über
+///   `tisch` zählt. Ein solcher Wunsch gilt *nicht* als erfüllt – weder für
+///   `fairness` noch für `vorrang`, `niemand-leer` oder Vorpläne. Er
+///   entscheidet nur zwischen sonst gleich guten Plänen. Standard 0 (aus).
 /// - `raenge`: Gewicht von 1., 2. und 3. Wunsch – standardmäßig gleichwertig.
 /// - `stufen`: Wert des ersten, zweiten und dritten *erfüllten* Wunsches eines
 ///   Schülers. Weil die Werte fallen, ist eine Sitzordnung, in der alle zwei
@@ -44,6 +49,7 @@
 #let standard-gewichte = (
   direkt: 1.0,
   tisch: 0.9,
+  nah: 0.0,
   raenge: (1.0, 1.0, 1.0),
   stufen: (1.0, 0.7, 0.45),
   wunschzahl: (1.0, 1.0, 1.0),
@@ -187,9 +193,10 @@
 }
 
 /// Wert einer Beziehung zwischen zwei Plätzen: `direkt`, `tisch` oder 0.
+/// „nah" ist ein Sonderfall von „tisch" und hat denselben Wert.
 #let _beziehungswert(kontext, p, q) = {
   let art = kontext.geo.beziehung.at(p).at(q)
-  if art == "direkt" { kontext.gewichte.direkt } else if art == "tisch" { kontext.gewichte.tisch } else { 0.0 }
+  if art == "direkt" { kontext.gewichte.direkt } else if art == "tisch" or art == "nah" { kontext.gewichte.tisch } else { 0.0 }
 }
 
 /// Punkte eines einzelnen Schülers bei gegebener Platzbelegung.
@@ -201,6 +208,7 @@
     punkte: 0.0,
     punkte-position: 0.0,
     erfuellt: (),
+    nah: (),
     verletzt: (),
     position: 0,
     position-verletzt: 0,
@@ -213,14 +221,23 @@
   let summe = 0.0
   let sozial = 0.0
   let erfuellt = ()
+  let nah = ()
   let verletzt = ()
+  let g-nah = g.at("nah", default: 0.0)
 
   for (rang, w) in kontext.wuensche.at(i).enumerate() {
     let q = platz-von.at(w)
     if q == none { continue }
     let wert = _beziehungswert(kontext, p, q)
-    if wert <= 0.0 { continue }
     let rg = if rang < g.raenge.len() { g.raenge.at(rang) } else { g.raenge.last() }
+    if wert <= 0.0 {
+      // Über eine Person hinweg: nur Bonus, kein erfüllter Wunsch
+      if g-nah > 0.0 and kontext.geo.beziehung.at(p).at(q) == "nah" {
+        sozial += rg * g-nah
+        nah.push((schueler: w, punkte: rg * g-nah))
+      }
+      continue
+    }
     // Jeder weitere erfüllte Wunsch desselben Schülers zählt weniger
     let stufe = if erfuellt.len() < g.stufen.len() { g.stufen.at(erfuellt.len()) } else { g.stufen.last() }
     let punkte = rg * wert * stufe
@@ -283,6 +300,7 @@
     punkte: summe,
     punkte-position: pos-punkte,
     erfuellt: erfuellt,
+    nah: nah,
     verletzt: verletzt,
     position: pos-ok,
     position-verletzt: pos-verletzt,
@@ -305,14 +323,18 @@
   let summe = 0.0
   let sozial = 0.0
   let treffer = 0
+  let g-nah = g.at("nah", default: 0.0)
 
   for (rang, w) in kontext.wuensche.at(i).enumerate() {
     let q = platz-von.at(w)
     if q == none { continue }
     let art = bez.at(q)
-    let wert = if art == "direkt" { g.direkt } else if art == "tisch" { g.tisch } else { 0.0 }
-    if wert <= 0.0 { continue }
+    let wert = if art == "direkt" { g.direkt } else if art == "tisch" or art == "nah" { g.tisch } else { 0.0 }
     let rg = if rang < g.raenge.len() { g.raenge.at(rang) } else { g.raenge.last() }
+    if wert <= 0.0 {
+      if g-nah > 0.0 and art == "nah" { sozial += rg * g-nah }
+      continue
+    }
     let stufe = if treffer < g.stufen.len() { g.stufen.at(treffer) } else { g.stufen.last() }
     sozial += rg * wert * stufe
     treffer += 1
@@ -326,7 +348,7 @@
     let q = platz-von.at(a)
     if q == none { continue }
     let art = bez.at(q)
-    let wert = if art == "direkt" { g.direkt } else if art == "tisch" { g.tisch } else { 0.0 }
+    let wert = if art == "direkt" { g.direkt } else if art == "tisch" or art == "nah" { g.tisch } else { 0.0 }
     if wert > 0.0 { summe += g.ablehnung * wert }
   }
 

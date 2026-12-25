@@ -294,8 +294,12 @@
 #let atlas(akzent, class) = {
   let tinte = luma(30)
   let kachel(inhalt, size: 1em) = _marke(inhalt, fill: akzent, size: size, radius: 0.35em, breite: 1.75em, inset: (x: 0.3em, y: 0.45em))
-  let reiter(titel, farbe, icon) = block(below: 0pt, sticky: true, box(
+  // rand: Strichstärke des Kastens darunter. Der Reiter bekommt denselben Strich,
+  // damit seine linke Kante bündig mit dem Kastenrand abschließt (sonst steht der
+  // halbe Strich des Kastens unter der runden Reiter-Ecke hervor).
+  let reiter(titel, farbe, icon, rand: none) = block(below: 0pt, sticky: true, box(
     fill: farbe,
+    stroke: if rand == none { none } else { rand + farbe },
     radius: (top: 5pt),
     inset: (x: 9pt, y: 5pt),
     text(0.85em, weight: 700, fill: white, {
@@ -372,7 +376,7 @@
       let st = kasten-stil(art, akzent, farbe: farbe)
       let memo = art == "memo"
       block(width: if width == auto { 100% } else { width }, breakable: breakable, above: 1.2em, below: 1.2em, {
-        if titel != none { reiter(titel, if memo { st.farbe.darken(15%) } else { st.farbe }, st.icon) }
+        if titel != none { reiter(titel, if memo { st.farbe.darken(15%) } else { st.farbe }, st.icon, rand: if memo { 1.5pt } else { none }) }
         block(
           width: 100%,
           breakable: breakable,
