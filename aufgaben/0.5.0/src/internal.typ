@@ -786,7 +786,7 @@
     if subtask-number == none and solutions.len() > 0 {
       in-solution-state.update(true)
       solution-callout(
-        title: [Lösung #{ record.task-number } #if (record.title != none and record.title != []) [-- #{ record.title } ]],
+        title: [Lösung #{ record.task-number }#if (record.title != none and record.title != []) [: #{ record.title }]],
         theme: theme,
         {
           for entry in solutions.filter(entry => entry.subtask-number == 0) {
@@ -836,7 +836,7 @@
   let hook = theme-hook("solution-heading")
   let has-title = record.title != none and record.title != []
   if hook != none {
-    hook([Lösung #{ record.task-number }#if has-title [ -- #{ record.title }]])
+    hook([Lösung #{ record.task-number }#if has-title [: #{ record.title }]])
   } else {
     block(
       width: 100%,
@@ -844,8 +844,7 @@
       below: 1em,
       spacing: 0pt,
       text(weight: "bold", size: 1.4em, [
-        Lösung #{ record.task-number }
-        #if has-title [ $-$ #{ record.title }]
+        Lösung #{ record.task-number }#if has-title [: #{ record.title }]
       ]),
     )
   }

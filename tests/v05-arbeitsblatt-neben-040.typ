@@ -1,8 +1,8 @@
 // arbeitsblatt 0.4.0 und 0.5.0 im selben Dokument: Zähler, Punkte, Optionen
 // und Lückentext-Wörter laufen getrennt (eigene State-Schlüssel je Version).
-// erwartet: Aufgabe 1 − Neu eins 5 BE
+// erwartet: Aufgabe 1: Neu eins 5 BE
 // erwartet: Aufgabe 1 − Alt eins 2 BE
-// erwartet: Aufgabe 2 − Neu zwei 1 BE
+// erwartet: Aufgabe 2: Neu zwei 1 BE
 // erwartet: NEULSG
 // erwartet: Punkte neu: 5 1, alt: 2
 // nicht: ALTLSG

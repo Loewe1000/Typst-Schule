@@ -1,5 +1,5 @@
 // solutions: "only": der Aufgabentext entfällt, @label-Verweise auf Aufgaben brechen nicht ab.
-// erwartet: Lösung 1 − Titel
+// erwartet: Lösung 1: Titel
 // erwartet: Siehe 1
 // nicht: Aufgabentext
 #import "@schule/aufgaben:0.5.0": *

@@ -1,8 +1,8 @@
 // aufgaben 0.3.1 und 0.5.0 im selben Dokument stören sich nicht: eigene States,
 // eigene Zähler, eigene Optionen.
 // erwartet: Aufgabe 1 − Alt +2 BE
-// erwartet: Aufgabe 1 − Neu
-// erwartet: Aufgabe 2 − Neu zwei +\(5\)
+// erwartet: Aufgabe 1: Neu
+// erwartet: Aufgabe 2: Neu zwei +\(5\)
 // erwartet: Punkte neu: 0 5, alt: 2
 // nicht: Aufgabe 3
 #import "@schule/aufgaben:0.3.1" as alt

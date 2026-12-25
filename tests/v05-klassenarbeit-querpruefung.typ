@@ -1,7 +1,7 @@
 // Querprüfung der Paketgrenzen: dieselben Bausteine über klassenarbeit 0.5.0
 // (reicht die Oberfläche von arbeitsblatt weiter), Fassung ohne Lösungen.
-// erwartet: Aufgabe 1 − Kurzschreibweise
-// erwartet: Aufgabe 2 − Steigung
+// erwartet: Aufgabe 1: Kurzschreibweise
+// erwartet: Aufgabe 2: Steigung
 // erwartet: M2-A
 // erwartet: Weg in m 0 2 4 6
 // erwartet: Äpfel

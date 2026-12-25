@@ -1,5 +1,5 @@
 // `preview-variant: "all"` setzt alle Fassungen hintereinander; eigene Fassung über `variant-overrides`.
-// erwartet: Aufgabe 1 − Erste
+// erwartet: Aufgabe 1: Erste
 // erwartet: Lösung 1
 // erwartet: 2 BE
 #import "@schule/arbeitsblatt:0.5.0": *

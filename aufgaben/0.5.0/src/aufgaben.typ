@@ -947,8 +947,7 @@
             size: if large { 1.4em } else { 1.2em },
             [
               #if symbols.len() > 0 { symbols.join() }
-              #if number { "Aufgabe " + str(task-counter.get().first()) }
-              #if number and title != none [ $-$ ]
+              #if number { "Aufgabe " + str(task-counter.get().first()) + if title != none { ":" } else { "" } }
               #if title != none [#title]
               #h(1fr)
               #if with-points {
