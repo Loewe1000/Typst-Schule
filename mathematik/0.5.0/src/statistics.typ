@@ -19,7 +19,7 @@
 ///
 /// - items (array): Säulen als Array aus Paaren `(Beschriftung, Wert)`; `none` lässt den Platz frei, damit die Säule eingezeichnet werden kann; ein Array aus Werten setzt mehrere Säulen nebeneinander
 /// - step (auto, int, float, array): Schrittweite der Werteachse; ein Array ist `(Hauptschritt, Nebenschritt)` und zeichnet dazwischen feine Linien
-/// - max (auto, int, float): Ende der Werteachse; `auto` = der nächste Schritt über dem größten Wert
+/// - max (auto, int, float): Ende der Werteachse; `auto` = der nächste Schritt über dem größten Wert, ohne Werte 10 (mit eigenem `step` fünf Schritte)
 /// - labels (array): Achsenbeschriftungen `(waagerecht, senkrecht)`
 /// - title (none, str, content): Überschrift
 /// - labeled (bool): den Wert über jede Säule schreiben
@@ -90,11 +90,15 @@
   check-type("mathematik", "saeulendiagramm", "max", max, (auto, int, float))
 
   let largest = calc.max(0, ..rows.map(row => row.at(1).filter(value => value != none)).flatten())
+  if max != auto and max <= 0 { stop("`max: " + show-value(max) + "` – eine Zahl über 0 angeben, zum Beispiel `max: 10`") }
   if max != auto and max < largest { stop("`max: " + show-value(max) + "` ist kleiner als der größte Wert " + str(largest)) }
   let (major, minor) = if type(step) == array and step.len() == 2 { step } else { (step, none) }
   if major == auto {
-    // Schritt 1, 2 oder 5 mal Zehnerpotenz, höchstens etwa sechs Striche
-    let raw = calc.max(if max == auto { largest } else { max }, 1e-9) / 6
+    // Schritt 1, 2 oder 5 mal Zehnerpotenz, höchstens etwa sechs Striche.
+    // Ohne einen Wert über 0 (Diagramm zum Einzeichnen) reicht die Achse bis 10,
+    // mit eigenem `step` fünf Schritte weit.
+    let scale = if max != auto { max } else if largest == 0 { 10 } else { largest }
+    let raw = calc.max(scale, 1e-9) / 6
     let power = calc.pow(10.0, calc.floor(calc.log(raw)))
     major = (1, 2, 5, 10).map(k => k * power).find(k => k >= raw * 0.999)
   }
@@ -103,7 +107,7 @@
       stop("`step: " + show-value(step) + "` – eine Zahl über 0 oder `(Hauptschritt, Nebenschritt)` schreiben, zum Beispiel `step: (5, 1)`")
     }
   }
-  let upper = if max != auto { max } else if largest == 0 { major } else { calc.ceil(largest / major - 1e-9) * major }
+  let upper = if max != auto { max } else if largest == 0 { 5 * major } else { calc.ceil(largest / major - 1e-9) * major }
   if upper / (if minor == none { major } else { minor }) > 500 { stop("mehr als 500 Linien – `step` größer wählen") }
   let colors = if accents != auto { accents } else if series == 1 { (palette.at(0),) } else { palette }
   // Luft für den Wert über der höchsten Säule und für die Achsenspitze
@@ -114,10 +118,10 @@
   let part = column-width / 100% / series
   let bars = range(series).map(k => {
     let found = rows.enumerate().filter(((_, row)) => row.at(1).at(k) != none)
-    if found.len() == 0 { return () }
+    // Auch eine Reihe ohne Werte wird gesetzt, damit sie in der Legende steht
     let xs = found.map(((i, _)) => i + (k - (series - 1) / 2) * part)
     let ys = found.map(((_, row)) => row.at(1).at(k))
-    let fills = if series > 1 { colors.at(calc.rem(k, colors.len())) } else {
+    let fills = if series > 1 or found.len() == 0 { colors.at(calc.rem(k, colors.len())) } else {
       found.map(((i, _)) => colors.at(calc.rem(i, colors.len())))
     }
     let numbers = if labeled {
@@ -125,7 +129,6 @@
     } else { () }
     (lq.bar(xs, ys, width: part, fill: fills, stroke: 0.6pt + ink, label: if legend != none { legend.at(k) }), ..numbers)
   })
-  // Reihen ohne einen einzigen Wert stehen trotzdem in der Legende
   show: lq.set-grid(stroke: none)
   show: lq.set-tick(stroke: 0.7pt + ink)
   lq.diagram(
@@ -175,17 +178,31 @@
   false
 }
 
-// Baum aus der Liste: (title, children) wie in tdtr.
-#let read-tree(body) = {
-  if body.func() != sequence { return (title: body, children: ()) }
+// Hängt an einem Knoten ohne Text nur ein Ast, ist der Inhalt die Zeile selbst
+// und keine Folge. tdtr nähme sie für den Text des Knotens; ein Leerzeichen
+// davor macht eine Folge daraus. Gilt auf jeder Stufe.
+#let with-branches(body) = {
+  if type(body) != content { return body }
+  let inner(content) = {
+    let single = type(content) == std.content and content.func() in (list.item, terms.item)
+    if single { [ ] + with-branches(content) } else { with-branches(content) }
+  }
+  if body.func() == list.item { list.item(inner(body.body)) } else if body.func() == terms.item {
+    terms.item(body.term, inner(body.description))
+  } else if body.func() == sequence { body.children.map(with-branches).join() } else { body }
+}
+
+// Baum aus der Liste: (title, children) wie in tdtr; `root` = mit `-` geschrieben.
+#let read-tree(body, root: false) = {
+  if body.func() != sequence { return (title: body, children: (), root: root) }
   let title = ()
   let children = ()
   for child in body.children {
-    if child.func() == list.item { children.push(read-tree(child.body)) } else if child.func() == terms.item {
+    if child.func() == list.item { children.push(read-tree(child.body, root: true)) } else if child.func() == terms.item {
       children.push(read-tree(child.description))
     } else if child.func() != enum.item { title.push(child) }
   }
-  (title: title.join(), children: children)
+  (title: title.join(), children: children, root: root)
 }
 
 // `[1. Zug]` ist für Typst eine Aufzählung; gemeint ist der Text.
@@ -209,6 +226,7 @@
 /// ````
 ///
 /// Ast und Knoten nehmen beliebigen Inhalt, auch ein Kästchen zum Ausfüllen.
+/// Ein Knoten ohne Text bleibt als freier Platz stehen.
 /// Eine Wurzel mit Text (zum Beispiel eine Anzahl) steht als `- 160` darüber,
 /// die Äste sind dann eine Stufe eingerückt.
 ///
@@ -248,12 +266,15 @@
   check-type("mathematik", "baumdiagramm", "spacing", spacing, (auto, array), example: "(8mm, 12mm)")
   check-type("mathematik", "baumdiagramm", "body", body, content)
 
-  // Ohne eigene Wurzel beginnt der Baum mit einem Punkt
+  let body = with-branches(if body.func() in (list.item, terms.item) { [ ] + body } else { body })
   let read = read-tree(body)
   if read.children.len() == 0 {
     stop("keine Äste gefunden – jede Zeile beginnt mit `/`, zum Beispiel `/ $1/4$: G`")
   }
-  let has-root = read.children.len() == 1 and is-empty(read.title) and read.children.at(0).children.len() > 0
+  // Eine eigene Wurzel steht hinter `-`. Ohne sie beginnt der Baum mit einem
+  // Punkt, auch wenn von dort nur ein Ast (`/`) ausgeht.
+  let only = read.children.at(0)
+  let has-root = read.children.len() == 1 and is-empty(read.title) and only.root and only.children.len() > 0
   let tree = if has-root { read.children.at(0) } else { read }
   let source = if has-root { body } else { [ ] + list.item(body) }
 
@@ -305,9 +326,11 @@
       spacing: if direction == "down" { (beside, between) } else { (between, beside) },
       draw-node: node => {
         let root = node.pos.i == 0 and is-empty(node.label)
+        // Ohne Größe bricht tdtr ab; ein leerer Knoten ist Platz zum Ausfüllen
+        let body = if is-empty(node.label) { box(width: 1.2em, height: 0.8em) } else { node.label }
         (
           pos: place-node(node.pos),
-          label: if root { circle(radius: 1.4pt, fill: ink) } else if on-path(node) { text(fill: accent, node.label) } else { [#node.label] },
+          label: if root { circle(radius: 1.4pt, fill: ink) } else if on-path(node) { text(fill: accent, body) } else { [#body] },
           ..if root { (inset: 0pt) } else if framed {
             (stroke: if on-path(node) { 1.2pt + accent } else { 0.7pt + ink }, corner-radius: 2pt, fill: white)
           },

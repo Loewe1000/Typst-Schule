@@ -252,7 +252,7 @@ Läuft ein Graph an den Achsen entlang, steht er oft auf den Zahlen. Mit `avoid-
 )
 ```)
 
-Findet eine Zahl nirgends Platz, entfällt sie, solange an ihrer Achse mehr als drei Zahlen stehen. Zu große Zahlen werden etwas kleiner, damit Nachbarn sich nicht berühren. Ohne die beiden Angaben sieht jedes Koordinatensystem aus wie bisher.
+Findet eine Zahl nirgends Platz, entfällt sie; mindestens drei Zahlen bleiben an jeder Achse stehen, wenn es so viele gibt. Zu große Zahlen werden etwas kleiner, damit Nachbarn sich nicht berühren. Ohne die beiden Angaben sieht jedes Koordinatensystem aus wie bisher.
 
 == Achsenbeschriftung
 
@@ -454,7 +454,7 @@ Welche Stücke zusammenpassen, prüft das Paket: Es meldet, wenn kein Dreieck en
 
 == Beschriftung
 
-`sides`, `angles` und `corners` beschriften Seiten, Winkel und Ecken. `auto` setzt die üblichen Namen, `none` keine, ein Dictionary nur die genannten. Vorgabe sind die Namen der Ecken und Seiten.
+`sides`, `angles` und `corners` beschriften Seiten, Winkel und Ecken. `auto` setzt die üblichen Namen, `none` keine. Bei `sides` und `angles` setzt ein Dictionary nur die genannten (`sides: (a: [3 cm])`); bei `corners` nennt eine Liste alle drei Ecken (`corners: ($P$, $Q$, $R$)`). Vorgabe sind die Namen der Ecken und Seiten.
 
 #example(```typ
 #dreieck(
@@ -576,7 +576,7 @@ Ein Array aus Zeilen setzt gleiche Quadrate, zum Beispiel für die Frage, ob ein
 )
 ```)
 
-Ein Wert `none` lässt den Platz frei, damit die Säule eingezeichnet werden kann. `labeled: true` schreibt den Wert über jede Säule, `step: (2, 1)` zeichnet zwischen den Hauptlinien feine Linien.
+Ein Wert `none` lässt den Platz frei, damit die Säule eingezeichnet werden kann. Sind alle Werte leer, reicht die Achse bis 10, mit eigenem `step` fünf Schritte weit; `max` legt ein anderes Ende fest. `labeled: true` schreibt den Wert über jede Säule, `step: (2, 1)` zeichnet zwischen den Hauptlinien feine Linien.
 
 Mehrere Werte je Eintrag stehen nebeneinander, `legend` nennt ihre Namen. Mit `column-width: 100%` berühren sich die Säulen.
 
