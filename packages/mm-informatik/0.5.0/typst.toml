@@ -1,0 +1,13 @@
+[package]
+name = "mm-informatik"
+version = "0.5.0"
+entrypoint = "src/lib.typ"
+authors = ["Alexander Schulz <@Loewe1000>", "Lukas Köhl"]
+license = "MIT"
+description = "Encrypt texts with classic ciphers and convert number systems."
+repository = "https://github.com/Loewe1000/Typst-Schule"
+keywords = ["Informatik", "Caesar", "Vigenère", "Binärzahlen", "ASCII", "computer science", "cipher", "cryptography", "binary", "hexadecimal", "frequency analysis"]
+categories = ["visualization", "text"]
+disciplines = ["education", "computer-science"]
+compiler = "0.15.0"
+exclude = ["examples/", "*.pdf"]

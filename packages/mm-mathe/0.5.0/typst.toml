@@ -1,0 +1,13 @@
+[package]
+name = "mm-mathe"
+version = "0.5.0"
+entrypoint = "src/lib.typ"
+authors = ["Alexander Schulz <@Loewe1000>", "Lukas Köhl"]
+license = "MIT"
+description = "Plot function graphs, solve curve-fitting tasks, draw pie charts."
+repository = "https://github.com/Loewe1000/Typst-Schule"
+keywords = ["Funktionsgraph", "Steckbrief", "Kreisdiagramm", "GeoGebra", "Mathematik", "function graph", "plot", "pie chart", "curve fitting", "mathematics"]
+categories = ["visualization", "components"]
+disciplines = ["education", "mathematics"]
+compiler = "0.15.0"
+exclude = ["examples/", "*.pdf"]
