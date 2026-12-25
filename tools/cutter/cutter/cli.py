@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -48,6 +49,9 @@ def _add_settings(p: argparse.ArgumentParser) -> None:
     p.add_argument("--passes", type=int, help="Durchgänge")
     p.add_argument("--mat", choices=sorted(MATS), help="Schneidematte (Standard cameo-12x12)")
     p.add_argument("--tool", type=int, choices=(1, 2), help="Werkzeughalter")
+    p.add_argument("--straight-speed", type=int,
+                   help="Tempo für gerade Linien ab 2 cm (das Messer dreht sich dort nicht); "
+                        "Kurven und kurze Stücke schneiden mit --speed")
     p.add_argument("--mark-at",
                    help="Lage der Marke links oben ab Rand der Schneidefläche in mm, 'x,y' oder ein Wert "
                         "für beide (Standard: wie auf dem Blatt, 10); laminierte Bögen liegen oft bei 20")
@@ -65,7 +69,8 @@ def settings_from(a: argparse.Namespace) -> Settings:
         s.mark_at = (v[0], v[-1])
     for key, attr in (("speed", "speed"), ("force", "force"), ("depth", "depth"),
                       ("passes", "passes"), ("mat", "mat"), ("tool", "toolholder"),
-                      ("track_enhancing", "track_enhancing"), ("mark_search", "mark_search")):
+                      ("track_enhancing", "track_enhancing"), ("mark_search", "mark_search"),
+                      ("straight_speed", "straight_speed")):
         v = getattr(a, key, None)
         if v is not None:
             setattr(s, attr, v)
@@ -159,10 +164,12 @@ def cmd_cut(a: argparse.Namespace) -> int:
                 return 1
             if plotter is None:
                 plotter = open_plotter(dry_run=False)
+            t0 = time.monotonic()
             plotter.run(lines, settings, sheet.marks, sheet.page_size, trace=a.trace,
                         check=sheet.check, pieces=sheet.pieces, decide=None if a.yes else confirm,
                         report=lambda f, text: print(f"\r  {text}   ", end="", flush=True))
-            print()
+            took = time.monotonic() - t0
+            print(f"\n  Dauer insgesamt (mit Markensuche): {int(took // 60)}:{int(took % 60):02d} min")
     finally:
         if plotter:
             plotter.t.close()
@@ -177,10 +184,11 @@ def cmd_test(a: argparse.Namespace) -> int:
     depths = [int(v) for v in a.depths.split(",")]
     forces = [int(v) for v in a.forces.split(",")] if a.forces else None
     repeats = [int(v) for v in a.repeats.split(",")] if a.repeats else None
+    speeds = [int(v) for v in a.speeds.split(",")] if a.speeds else None
     if forces:
         settings.depth = None  # Tiefe von Hand eingestellt
     size = 10.0
-    width = len(forces or repeats or depths) * (size + 6) - 6
+    width = len(forces or repeats or speeds or depths) * (size + 6) - 6
     # unter dem untersten Teil, mit 6 mm Abstand; links neben der Marke unten
     _, _, x1, y1 = sheet.bbox()
     y0 = y1 + 6 + size * 0.8660254 + (a.row - 1) * (size * 0.8660254 + 2)
@@ -194,19 +202,44 @@ def cmd_test(a: argparse.Namespace) -> int:
         raise JobError("unter den Teilen ist kein Platz für die Testdreiecke")
     what = (f"Druck {', '.join(map(str, forces))}, Tiefe von Hand" if forces
             else f"Durchgänge {', '.join(map(str, repeats))}, Tiefe {depths[0]}, Druck {settings.force}" if repeats
+            else f"Tempo {', '.join(map(str, speeds))}, Tiefe {depths[0]}, Druck {settings.force}" if speeds
             else f"Tiefen {', '.join(map(str, depths))}, Druck {settings.force}")
     passes_txt = "" if repeats else f", {settings.passes} Durchgang/Durchgänge"
-    print(f"Testdreiecke {size:g} mm, {what}, Tempo {settings.speed}{passes_txt}, "
+    speed_txt = "" if speeds else f", Tempo {settings.speed}"
+    print(f"Testdreiecke {size:g} mm, {what}{speed_txt}{passes_txt}, "
           f"Halter {settings.toolholder}; "
           "unter den Kärtchen, von links nach rechts")
     if not a.yes and not confirm("Bogen eingelegt? Jetzt Marken suchen?"):
         print("Abgebrochen, nichts gesendet.")
         return 1
+    if a.lines:
+        speeds = speeds or [10, 15, 20, 25, 30]
+        length = limit_x - x0
+        y_first = y1 + 4
+        gap = 3.0
+        if y_first + gap * (len(speeds) - 1) > limit_y + 0.01:
+            raise JobError("unter den Teilen ist kein Platz für so viele Testlinien")
+        print(f"Testlinien {length:.0f} mm, Tempo {', '.join(map(str, speeds))}, Tiefe {settings.depth}, "
+              f"Druck {settings.force}, {settings.passes} Durchgang/Durchgänge; unter den Kärtchen, von oben nach unten")
+        if not a.yes and not confirm("Bogen eingelegt? Jetzt Marken suchen?"):
+            print("Abgebrochen, nichts gesendet.")
+            return 1
+        plotter = open_plotter(dry_run=a.dry_run)
+        try:
+            times = plotter.line_test(settings, sheet.marks, sheet.page_size, speeds, (x0, y_first), length, gap,
+                                      check=sheet.check, decide=None if a.yes else confirm)
+            if times and not a.dry_run:
+                print("Zeiten je Linie: " + ", ".join(f"{v}: {t:.1f} s" for v, t in zip(speeds, times)))
+            if a.dry_run:
+                print(plotter.t.text())
+        finally:
+            plotter.t.close()
+        return 0
     plotter = open_plotter(dry_run=a.dry_run)
     try:
         plotter.test_cut(settings, sheet.marks, sheet.page_size, depths, (x0, y0), size,
                          check=sheet.check, decide=None if a.yes else confirm, forces=forces,
-                         repeats=repeats)
+                         repeats=repeats, speeds=speeds)
         if a.dry_run:
             print(plotter.t.text())
     finally:
@@ -249,6 +282,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--depths", default="5,6,7,8", help="Tiefen, durch Komma getrennt (Standard 5,6,7,8)")
     p.add_argument("--forces", help="statt der Tiefe den Druck variieren, etwa 20,26,33 "
                    "(für Messer, deren Tiefe von Hand eingestellt wird)")
+    p.add_argument("--lines", action="store_true",
+                   help="statt Dreiecken lange waagerechte Linien schneiden (für --speeds; Standard 10,15,20,25,30)")
+    p.add_argument("--speeds", help="je Dreieck ein Tempo, etwa 4,5,6,7,8,9,10 (Tiefe aus --depths); "
+                   "die Zeit je Dreieck wird gemessen")
     p.add_argument("--repeats", help="je Dreieck so viele Durchgänge, etwa 3,4 (Tiefe aus --depths, erster Wert)")
     p.add_argument("--row", type=int, choices=(1, 2), default=1,
                    help="Reihe im freien Streifen: 1 direkt unter den Teilen, 2 darunter")

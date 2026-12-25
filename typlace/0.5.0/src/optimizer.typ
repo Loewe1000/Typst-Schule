@@ -435,6 +435,7 @@
     renamed: (
       direkt: "adjacent",
       tisch: "table",
+      nah: "near",
       raenge: "ranks",
       stufen: "tiers",
       wunschzahl: "wish-count",

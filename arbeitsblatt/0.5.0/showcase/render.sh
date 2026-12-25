@@ -4,7 +4,7 @@
 cd "${0:A:h}"
 OUT=${1:-out}; PPI=${2:-70}
 mkdir -p "$OUT"
-for t in ${=THEMES:-auto klar atlas skizze labor kontur leiste riso bauhaus}; do
+for t in ${=THEMES:-auto klar atlas skizze labor kontur leiste riso bauhaus siegel}; do
   typst compile --root ../.. --input theme=$t beispiel.typ "$OUT/$t.pdf" || continue
   typst compile --root ../.. --input theme=$t --input solutions=in-place beispiel.typ "$OUT/$t-loesung.pdf" || continue
   rm -f "$OUT/$t"-*.png(N)

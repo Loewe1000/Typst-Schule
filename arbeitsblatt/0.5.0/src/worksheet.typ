@@ -636,7 +636,7 @@
 /// - duplex (bool): wechselnde Ränder für beidseitigen Druck (wirkt mit `print: true`)
 /// - two-up (bool): jede Seite zweimal auf einen Bogen der nächsten Größe (Kopiervorlage zum Zerschneiden); verlangt `print: true`
 /// - page-settings (dictionary): weitere Argumente für `set page`, zum Beispiel `margin`, `columns`, `header-ascent`
-/// - theme (auto, str, dictionary, function): Gestaltung: `auto` = klassisch, ein Name aus `themes` (`"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`
+/// - theme (auto, str, dictionary, function): Gestaltung: `auto` = klassisch, ein Name aus `themes` (`"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"`, `"siegel"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`
 /// - accent (auto, color): Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel
 /// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `"Myriad Pro"`
 /// - math-font (auto, str, array): Formelschrift; `auto` = Schrift des Themes, sonst `"Fira Math"`
@@ -795,7 +795,7 @@
 /// - duplex (bool): wechselnde Ränder für beidseitigen Druck (wirkt mit `print: true`)
 /// - two-up (bool): jede Seite zweimal auf einen Bogen der nächsten Größe (Kopiervorlage zum Zerschneiden); verlangt `print: true`
 /// - page-settings (dictionary): weitere Argumente für `set page`, zum Beispiel `margin`, `columns`, `header-ascent`
-/// - theme (auto, str, dictionary, function): Gestaltung: `auto` = klassisch, ein Name aus `themes` (`"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`
+/// - theme (auto, str, dictionary, function): Gestaltung: `auto` = klassisch, ein Name aus `themes` (`"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"`, `"siegel"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`
 /// - accent (auto, color): Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel
 /// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `"Myriad Pro"`
 /// - math-font (auto, str, array): Formelschrift; `auto` = Schrift des Themes, sonst `"Fira Math"`

@@ -45,6 +45,9 @@ THEMES = [
     ("bauhaus", "Geometrisch",
      "Nummern wechseln zwischen Kreis, Quadrat und Dreieck, ein Signet aus allen drei Formen im Kopf, Kästen mit Viertelkreis in der Ecke.",
      "Gill Sans · Futura-Ziffern · Fira Math", "Mathematik, Geometrie, alle Stufen"),
+    ("siegel", "Geheimnisvoll",
+     "Wie ein altes Dokument: Überschriften in Big Caslon, Nummern als Wachssiegel, Fachzeile und Teilaufgaben in Schreibmaschine, unter dem Titel eine Doppellinie und der Titel in Caesar-Verschlüsselung. Siegelrot statt Fachfarbe, das Blatt bleibt weiß.",
+     "Big Caslon · Iowan Old Style · American Typewriter · Fira Math", "Kryptologie, Escape Rooms, Geschichte"),
 ]
 
 karten = []
@@ -189,7 +192,7 @@ pre {{ margin: 0; overflow-x: auto; background: var(--blatt); border: 1px solid 
   title: "Größen umrechnen",
   class: "MA-05",
   print: true,
-  theme: "klar",      // klar | atlas | skizze | labor | kontur | leiste | riso | bauhaus
+  theme: "klar",      // klar | atlas | skizze | labor | kontur | leiste | riso | bauhaus | siegel
   // accent: rgb("#8b3fa3"),   // optional: eigene Farbe statt Fachfarbe
 )</pre>
     <p>Explizit gesetzte Schriftparameter (<code>font</code>, <code>font-size</code> …) haben Vorrang vor dem Theme. Mit Theme werden kurze Aufgaben unter 9 cm nicht über den Seitenwechsel gerissen.</p>

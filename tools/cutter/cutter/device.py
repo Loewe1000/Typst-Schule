@@ -228,6 +228,10 @@ class Settings:
     track_enhancing: bool = False
     mark_search: float = 10.0  # mm vor der ersten Marke beginnt die Suche
     mark_at: tuple[float, float] | None = None  # Lage der Marke ab Rand der Schneidefläche
+    # Tempo für gerade Linien ab `straight_min` mm; das Messer muss sich dort
+    # nicht drehen. None: überall `speed`.
+    straight_speed: int | None = None
+    straight_min: float = 20.0
 
 
 MATERIALS = {
@@ -440,8 +444,11 @@ class Plotter:
 
     def cut_lines(self, lines: list[Polyline], frame: tuple[float, float] | None, passes: int = 1,
                   progress: Callable[[float], None] | None = None,
-                  report: Callable[[float, str], None] | None = None) -> None:
+                  report: Callable[[float, str], None] | None = None,
+                  speeds: list[int] | None = None, tool: int = 1) -> None:
         """Schneidet Linie für Linie und wartet jeweils, bis sie fertig ist.
+
+        `speeds`: Tempo je Linie (sonst gilt das zuvor gesetzte).
 
         So zeigt der Fortschritt, was wirklich geschnitten ist, nicht nur, was
         gesendet wurde. Zwischen zwei Linien hebt das Messer ohnehin ab.
@@ -454,8 +461,14 @@ class Plotter:
         done = 0.0
         start = time.monotonic()
         n = len(lines)
+        current = None
         for p in range(passes):
             for i, line in enumerate(lines):
+                if speeds:
+                    v = speeds[i]
+                    if v != current:
+                        self.send(f"!{v},{tool}")
+                        current = v
                 self.send(*self.path_commands([line], frame))
                 if real:
                     time.sleep(0.1)  # bis der Status auf „in Bewegung“ wechselt
@@ -526,7 +539,15 @@ class Plotter:
             go = decide(question)
         if go:
             self.log("Schneide …")
-            self.cut_lines(lines, frame, settings.passes, progress, report)
+            speeds = None
+            if settings.straight_speed:
+                import math
+                def straight(l):
+                    return len(l) == 2 and math.dist(l[0], l[1]) >= settings.straight_min
+                speeds = [min(30, settings.straight_speed) if straight(l) else settings.speed for l in lines]
+                n = sum(1 for l in lines if straight(l))
+                self.log(f"{n} von {len(lines)} Linien gerade: Tempo {settings.straight_speed}, sonst {settings.speed}")
+            self.cut_lines(lines, frame, settings.passes, progress, report, speeds, settings.toolholder)
         else:
             self.log("Abgebrochen, nichts geschnitten.")
         self.home()
@@ -539,7 +560,8 @@ class Plotter:
                  check: tuple[float, float] | None = None,
                  decide: Callable[[str], bool] | None = None,
                  forces: list[int] | None = None,
-                 repeats: list[int] | None = None) -> bool:
+                 repeats: list[int] | None = None,
+                 speeds: list[int] | None = None) -> bool:
         """Testschnitt: je Stufe ein kleines Dreieck, von links nach rechts.
 
         `origin` ist die linke untere Ecke des ersten Dreiecks (Koordinaten
@@ -568,11 +590,17 @@ class Plotter:
         tool = settings.toolholder
         x0, y0 = origin
         hgt = size * 0.8660254
-        steps = forces if forces else (repeats if repeats else depths)
+        steps = forces or repeats or speeds or depths
+        times = []
         for i, v in enumerate(steps):
             x = x0 + i * (size + 6)
             n_pass = repeats[i] if repeats else max(1, settings.passes)
-            if repeats:
+            if speeds:
+                self.log(f"Dreieck {i + 1}: Tempo {v}")
+                if i == 0:
+                    self.send(f"TF{max(0, min(10, depths[0]))},{tool}")
+                self.send(f"!{max(1, min(30, v))},{tool}")
+            elif repeats:
                 self.log(f"Dreieck {i + 1}: {v} Durchgänge, Tiefe {depths[0]}")
                 if i == 0:
                     self.send(f"TF{max(0, min(10, depths[0]))},{tool}")
@@ -588,13 +616,58 @@ class Plotter:
             cmds = []
             for a, b in zip(tri, tri[1:]):
                 cmds += [f"M{su(a[1])},{su(a[0])}", f"D{su(b[1])},{su(b[0])}"]
+            t0 = time.monotonic()
             self.send_paced(cmds * n_pass)
+            times.append(time.monotonic() - t0)
+            if not isinstance(self.t, RecordingTransport):
+                self.log(f"  {times[-1]:.1f} s")
         self.home()
         self.wait_ready(timeout=300)
         self.log("Fertig. Die Dreiecke stehen von links nach rechts für "
-                 + ("Druck " if forces else "Durchgänge " if repeats else "die Tiefen ")
+                 + ("Druck " if forces else "Durchgänge " if repeats else "Tempo " if speeds else "die Tiefen ")
                  + ", ".join(str(v) for v in steps) + ".")
+        if not isinstance(self.t, RecordingTransport):
+            self.log("Zeiten je Dreieck: " + ", ".join(f"{v}: {t:.1f} s" for v, t in zip(steps, times)))
         return True
+
+    def line_test(self, settings: Settings, marks: Marks | None, page_size: tuple[float, float],
+                  speeds: list[int], origin: tuple[float, float], length: float, gap: float = 3.0,
+                  check: tuple[float, float] | None = None,
+                  decide: Callable[[str], bool] | None = None) -> list[float]:
+        """Tempotest mit langen Geraden: je Tempo eine waagerechte Linie,
+        untereinander, jeweils mit allen Durchgängen; misst die Zeit."""
+        version = self.initialize()
+        self.log(f"{self.t.name}, Firmware {version}")
+        self.wait_ready()
+        w, h = page_size
+        self.setup(settings, h, w)
+        if marks:
+            self.log("Suche Passermarken …")
+            self.find_marks(marks, settings.mark_search, settings.mark_at)
+            self.log("Passermarken gefunden.")
+        if check:
+            self.move_to(check)
+            if decide is not None and not decide(
+                    "Der Kopf steht über dem Prüfkreuz. Steht die Messerspitze genau auf der Mitte? "
+                    "Jetzt die Testlinien schneiden?"):
+                self.log("Abgebrochen, nichts geschnitten.")
+                self.home()
+                self.wait_ready(timeout=300)
+                return []
+        tool = settings.toolholder
+        x0, y0 = origin
+        times = []
+        for i, v in enumerate(speeds):
+            y = y0 + i * gap
+            self.send(f"!{max(1, min(30, v))},{tool}")
+            t0 = time.monotonic()
+            self.send_paced([f"M{su(y)},{su(x0)}", f"D{su(y)},{su(x0 + length)}"] * max(1, settings.passes))
+            times.append(time.monotonic() - t0)
+            self.log(f"Linie {i + 1}: Tempo {v}, {times[-1]:.1f} s")
+        self.home()
+        self.wait_ready(timeout=300)
+        self.log("Fertig. Die Linien stehen von oben nach unten für Tempo " + ", ".join(map(str, speeds)) + ".")
+        return times
 
     def info(self) -> dict:
         version = self.initialize()

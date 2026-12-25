@@ -196,6 +196,7 @@ einer Erklärung ab, statt still eine davon zu opfern.
   table.header([*Kriterium*], [*Standardgewicht*]),
   [Wunschperson daneben, gegenüber oder über Eck], [`adjacent: 1.0`],
   [Wunschperson am selben Tisch, aber weiter weg], [`table: 0.9`],
+  [Bonus: Wunschperson einen Platz weiter (zählt nicht als erfüllt)], [`near: 0.0`],
   [1., 2. und 3. Wunsch], [`ranks: (1.0, 1.0, 1.0)`],
   [1., 2. und 3. _erfüllter_ Wunsch eines Schülers], [`tiers: (1.0, 0.7, 0.45)`],
   [Bonus für „überhaupt einen Wunsch erfüllt"], [`fairness: 2.0`],
@@ -296,6 +297,13 @@ Layout ein Tisch ist, zählte ein Wunsch sonst auch dann, wenn die Wunschperson 
 anderen Ende sitzt. `weights: (table: 0.0)` zählt nur noch direkte Nachbarn; ein
 höherer Fairness-Bonus (`fairness: 10.0`) stellt „jeder bekommt einen" vor
 „manche bekommen alle".
+
+Ein kleiner Bonus `near: 0.2` belohnt zusätzlich, wenn die Wunschperson über eine
+Person hinweg sitzt. Ein solcher Wunsch gilt nicht als erfüllt (nicht für
+`fairness`, `priority`, `nobody-empty` und Vorpläne); er entscheidet nur zwischen
+sonst gleich guten Plänen. An einer echten Klasse brachte das im Mittel sogar
+etwas mehr direkte Nachbarn, weil die Suche leichter auf gute Pläne zuläuft.
+Größere Werte (ab etwa 0.5) kosten echte Nachbarn.
 
 == Mehrere Pläne nacheinander
 
@@ -560,7 +568,7 @@ Paket nicht helfen, dort meldet Typst nur „dictionary does not contain key".
   [], [`plaetze`, `tische`], [`seats`, `tables`],
   [], [`zonen: (tiefe:, seite:)`], [`zones: (depth:, side:)`],
   [], [`beziehung`], [`relations`],
-  [], [Werte darin: `"selbst"`, `"direkt"`, `"tisch"`, `"fern"`], [`"self"`, `"adjacent"`, `"table"`, `"far"`],
+  [], [Werte darin: `"selbst"`, `"direkt"`, `"nah"`, `"tisch"`, `"fern"`], [`"self"`, `"adjacent"`, `"near"`, `"table"`, `"far"`],
   [je Platz in `seats`], [`index`], [unverändert],
   [], [`zeile`, `spalte`, `zeichen`], [`row`, `column`, `character`],
   [], [`tisch`, `abstand`], [`table`, `distance`],

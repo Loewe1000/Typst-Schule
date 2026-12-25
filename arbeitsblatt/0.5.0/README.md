@@ -35,7 +35,7 @@ Die Bausteine heißen deutsch (`arbeitsblatt`, `aufgabe`, `teilaufgabe`, `loesun
 
 ## Themes
 
-`theme: auto` (Vorgabe) setzt die klassische Darstellung. Eingebaut sind `"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"` und `"bauhaus"`; die Fachfarbe kommt aus dem Klassenkürzel (`"MA-05"` blau, `"PH-09"` orange …) oder aus `accent:`. Eigene Themes beschreibt das Handbuch. `showcase/render.sh` setzt `showcase/beispiel.typ` in allen Themes.
+`theme: auto` (Vorgabe) setzt die klassische Darstellung. Eingebaut sind `"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"` und `"siegel"`; die Fachfarbe kommt aus dem Klassenkürzel (`"MA-05"` blau, `"PH-09"` orange …) oder aus `accent:`. `"siegel"` bleibt bei seinem Siegelrot, nur `accent:` ändert es. Eigene Themes beschreibt das Handbuch. `showcase/render.sh` setzt `showcase/beispiel.typ` in allen Themes.
 
 ## Umstieg von älteren Versionen
 

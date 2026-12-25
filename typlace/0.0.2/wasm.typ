@@ -31,6 +31,7 @@
   teile += range(3).map(i => str(if i < g.stufen.len() { g.stufen.at(i) } else { g.stufen.last() }))
   let wz = g.at("wunschzahl", default: (1.0,))
   teile += range(3).map(i => str(if i < wz.len() { wz.at(i) } else { wz.last() }))
+  teile.push(str(g.at("nah", default: 0.0)))
 
   for p in geo.plaetze {
     teile += (

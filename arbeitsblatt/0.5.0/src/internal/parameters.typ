@@ -34,7 +34,7 @@
   duplex: (default: true, types: (bool,), only: none, text: "wechselnde Ränder für beidseitigen Druck (wirkt mit `print: true`)"),
   two-up: (default: false, types: (bool,), only: none, text: "jede Seite zweimal auf einen Bogen der nächsten Größe (Kopiervorlage zum Zerschneiden); verlangt `print: true`"),
   page-settings: (default: (:), types: (dictionary,), only: none, text: "weitere Argumente für `set page`, zum Beispiel `margin`, `columns`, `header-ascent`"),
-  theme: (default: auto, types: (auto, str, dictionary, function), only: none, text: "Gestaltung: `auto` = klassisch, ein Name aus `themes` (`\"klar\"`, `\"atlas\"`, `\"skizze\"`, `\"labor\"`, `\"kontur\"`, `\"leiste\"`, `\"riso\"`, `\"bauhaus\"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`"),
+  theme: (default: auto, types: (auto, str, dictionary, function), only: none, text: "Gestaltung: `auto` = klassisch, ein Name aus `themes` (`\"klar\"`, `\"atlas\"`, `\"skizze\"`, `\"labor\"`, `\"kontur\"`, `\"leiste\"`, `\"riso\"`, `\"bauhaus\"`, `\"siegel\"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`"),
   accent: (default: auto, types: (auto, color), only: none, text: "Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel"),
   font: (default: auto, types: (auto, str, array), only: none, text: "Textschrift; `auto` = Schrift des Themes, sonst `\"Myriad Pro\"`"),
   math-font: (default: auto, types: (auto, str, array), only: none, text: "Formelschrift; `auto` = Schrift des Themes, sonst `\"Fira Math\"`"),

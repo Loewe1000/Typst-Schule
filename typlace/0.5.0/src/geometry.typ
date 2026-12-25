@@ -239,6 +239,8 @@
   // Beziehungsmatrix
   //   "adjacent" – am selben Tisch und unmittelbar benachbart
   //                (nebeneinander, gegenüber oder über Eck)
+  //   "near"     – am selben Tisch, ein Platz dazwischen (z. B. in der
+  //                Reihe über eine Person hinweg); zählt sonst wie "table"
   //   "table"    – am selben Gruppentisch, aber weiter entfernt
   //   "far"      – an verschiedenen Tischen
   let n = seats.len()
@@ -250,7 +252,8 @@
     } else {
       let dr = seats.at(i).row - seats.at(j).row
       let dc = seats.at(i).column - seats.at(j).column
-      if dr * dr + dc * dc <= 2 { "adjacent" } else { "table" }
+      let d2 = dr * dr + dc * dc
+      if d2 <= 2 { "adjacent" } else if d2 <= 4 { "near" } else { "table" }
     }
   }))
 

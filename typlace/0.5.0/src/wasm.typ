@@ -33,6 +33,7 @@
   teile += range(3).map(i => str(if i < g.tiers.len() { g.tiers.at(i) } else { g.tiers.last() }))
   let wz = g.at("wish-count", default: (1.0,))
   teile += range(3).map(i => str(if i < wz.len() { wz.at(i) } else { wz.last() }))
+  teile.push(str(g.at("near", default: 0.0)))
 
   for p in geometry.seats {
     teile += (

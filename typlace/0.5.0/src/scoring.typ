@@ -12,6 +12,11 @@
 ///   oder über Eck) oder am selben Gruppentisch weiter entfernt.
 ///   Der kleine Unterschied wirkt nur als Stichentscheid zwischen sonst
 ///   gleichwertigen Plänen.
+/// - `near`: Bonus für einen Wunsch, dessen Person am selben Tisch einen
+///   Platz weiter sitzt (über eine Person hinweg), wenn er nicht schon über
+///   `table` zählt. Ein solcher Wunsch gilt *nicht* als erfüllt – weder für
+///   `fairness` noch für `priority`, `nobody-empty` oder Vorpläne. Er
+///   entscheidet nur zwischen sonst gleich guten Plänen. Standard 0 (aus).
 /// - `ranks`: Gewicht von 1., 2. und 3. Wunsch – standardmäßig gleichwertig.
 /// - `tiers`: Wert des ersten, zweiten und dritten *erfüllten* Wunsches eines
 ///   Schülers. Weil die Werte fallen, ist eine Sitzordnung, in der alle zwei
@@ -47,6 +52,7 @@
 #let default-weights = (
   adjacent: 1.0,
   table: 0.9,
+  near: 0.0,
   ranks: (1.0, 1.0, 1.0),
   tiers: (1.0, 0.7, 0.45),
   wish-count: (1.0, 1.0, 1.0),
@@ -202,7 +208,7 @@
 /// Wert einer Beziehung zwischen zwei Plätzen: `direkt`, `tisch` oder 0.
 #let _beziehungswert(problem, p, q) = {
   let kind = problem.geometry.relations.at(p).at(q)
-  if kind == "adjacent" { problem.weights.adjacent } else if kind == "table" { problem.weights.table } else { 0.0 }
+  if kind == "adjacent" { problem.weights.adjacent } else if kind == "table" or kind == "near" { problem.weights.table } else { 0.0 }
 }
 
 /// Punkte eines einzelnen Schülers bei gegebener Platzbelegung.
@@ -214,6 +220,7 @@
     points: 0.0,
     position-points: 0.0,
     fulfilled: (),
+    near: (),
     violated: (),
     position: 0,
     position-violated: 0,
@@ -226,14 +233,23 @@
   let summe = 0.0
   let sozial = 0.0
   let fulfilled = ()
+  let near = ()
   let violated = ()
+  let g-near = g.at("near", default: 0.0)
 
   for (rang, w) in problem.wishes.at(i).enumerate() {
     let q = seat-of.at(w)
     if q == none { continue }
     let value = _beziehungswert(problem, p, q)
-    if value <= 0.0 { continue }
     let rg = if rang < g.ranks.len() { g.ranks.at(rang) } else { g.ranks.last() }
+    if value <= 0.0 {
+      // Über eine Person hinweg: nur Bonus, kein erfüllter Wunsch
+      if g-near > 0.0 and problem.geometry.relations.at(p).at(q) == "near" {
+        sozial += rg * g-near
+        near.push((student: w, points: rg * g-near))
+      }
+      continue
+    }
     // Jeder weitere erfüllte Wunsch desselben Schülers zählt weniger
     let stufe = if fulfilled.len() < g.tiers.len() { g.tiers.at(fulfilled.len()) } else { g.tiers.last() }
     let points = rg * value * stufe
@@ -296,6 +312,7 @@
     points: summe,
     position-points: pos-punkte,
     fulfilled: fulfilled,
+    near: near,
     violated: violated,
     position: pos-ok,
     position-violated: pos-verletzt,
@@ -318,14 +335,18 @@
   let summe = 0.0
   let sozial = 0.0
   let treffer = 0
+  let g-near = g.at("near", default: 0.0)
 
   for (rang, w) in problem.wishes.at(i).enumerate() {
     let q = seat-of.at(w)
     if q == none { continue }
     let kind = bez.at(q)
-    let value = if kind == "adjacent" { g.adjacent } else if kind == "table" { g.table } else { 0.0 }
-    if value <= 0.0 { continue }
+    let value = if kind == "adjacent" { g.adjacent } else if kind == "table" or kind == "near" { g.table } else { 0.0 }
     let rg = if rang < g.ranks.len() { g.ranks.at(rang) } else { g.ranks.last() }
+    if value <= 0.0 {
+      if g-near > 0.0 and kind == "near" { sozial += rg * g-near }
+      continue
+    }
     let stufe = if treffer < g.tiers.len() { g.tiers.at(treffer) } else { g.tiers.last() }
     sozial += rg * value * stufe
     treffer += 1
@@ -339,7 +360,7 @@
     let q = seat-of.at(a)
     if q == none { continue }
     let kind = bez.at(q)
-    let value = if kind == "adjacent" { g.adjacent } else if kind == "table" { g.table } else { 0.0 }
+    let value = if kind == "adjacent" { g.adjacent } else if kind == "table" or kind == "near" { g.table } else { 0.0 }
     if value > 0.0 { summe += g.rejection * value }
   }
 

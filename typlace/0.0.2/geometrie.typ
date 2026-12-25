@@ -232,6 +232,8 @@
   // Beziehungsmatrix
   //   "direkt" – am selben Tisch und unmittelbar benachbart
   //              (nebeneinander, gegenüber oder über Eck)
+  //   "nah"    – am selben Tisch, ein Platz dazwischen (z. B. in der Reihe
+  //              über eine Person hinweg); zählt sonst wie "tisch"
   //   "tisch"  – am selben Gruppentisch, aber weiter entfernt
   //   "fern"   – an verschiedenen Tischen
   let n = plaetze.len()
@@ -243,7 +245,8 @@
     } else {
       let dr = plaetze.at(i).zeile - plaetze.at(j).zeile
       let dc = plaetze.at(i).spalte - plaetze.at(j).spalte
-      if dr * dr + dc * dc <= 2 { "direkt" } else { "tisch" }
+      let d2 = dr * dr + dc * dc
+      if d2 <= 2 { "direkt" } else if d2 <= 4 { "nah" } else { "tisch" }
     }
   }))
 

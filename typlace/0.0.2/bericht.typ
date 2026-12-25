@@ -112,6 +112,10 @@
 
         [Positionswünsche], [#s.position-erfuellt von #s.position-gesamt erfüllt],
 
+        ..if plan.details.map(d => d.at("nah", default: ()).len()).sum(default: 0) > 0 {
+          ([Über eine Person hinweg], [#plan.details.map(d => d.at("nah", default: ()).len()).sum() offene Wünsche sitzen einen Platz weiter (zählen nicht als erfüllt)])
+        } else { () },
+
         ..if s.vorrang-alle.len() + s.vorrang-offen.len() > 0 {
           (
             [Vorrang (alle Wünsche)],
@@ -162,11 +166,12 @@
     if wuensche.len() == 0 and k.ablehnungen.at(i).len() == 0 { continue }
     let erfuellt = d.erfuellt.map(e => e.schueler)
     let offen = wuensche.filter(w => w not in erfuellt)
+    let nah = d.at("nah", default: ()).map(e => e.schueler)
     zeilen.push((
       name-von(i),
       str(d.erfuellt.len()) + " / " + str(wuensche.len()),
       if erfuellt.len() == 0 { "–" } else { erfuellt.map(name-von).join(", ") },
-      if offen.len() == 0 { "–" } else { offen.map(name-von).join(", ") },
+      if offen.len() == 0 { "–" } else { offen.map(w => name-von(w) + if w in nah { " (nah)" } else { "" }).join(", ") },
     ))
   }
 
