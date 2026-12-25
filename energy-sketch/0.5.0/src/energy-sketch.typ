@@ -16,7 +16,7 @@
 /// - height (length): Höhe des Rasters, größer als `0pt`.
 /// - gutter (length): Abstand zwischen zwei Spalten, mindestens `0pt`.
 /// - values (array, none): Kontostände je Spalte (Zahl oder `none`). Die Säule wird bis `value / max` der Höhe gefüllt; das Raster bleibt sichtbar.
-/// - max (int, float): Wert, der die volle Höhe füllt.
+/// - max (int, float): Wert, der die volle Höhe füllt, größer als 0.
 /// - fills (array, color, auto): Füllfarbe je Spalte oder eine für alle.
 /// - label-size (length, auto): Schriftgröße der Beschriftung; `auto` leitet sie aus der Höhe ab.
 /// - line-width (ratio, auto): Länge der Schreiblinie als Anteil der Spaltenbreite (`auto`: wie bisher).
@@ -68,6 +68,12 @@
   if gutter < 0pt {
     fail("energy-sketch", "energy-sketch",
       "`gutter: " + show-value(gutter) + "` ist negativ – `0pt` oder eine positive Länge angeben, zum Beispiel `6pt`")
+  }
+
+  check-type("energy-sketch", "energy-sketch", "max", max, (int, float), example: "10")
+  if max <= 0 {
+    fail("energy-sketch", "energy-sketch",
+      "`max: " + show-value(max) + "` ist nicht größer als 0 – den Wert der vollen Säule angeben, zum Beispiel `10`")
   }
 
   let layout = resolve-layout(labels.len(), height, gutter: gutter)
