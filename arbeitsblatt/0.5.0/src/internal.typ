@@ -56,7 +56,7 @@
 //   variant-renames        alter Name einer Fassung → neuer Name
 //   resolve-variants(variants, variant-overrides, package: …, function: …)
 //                          Array aus (Name, Overrides)-Paaren, geprüft
-//   variant-path(name, filename)  Ausgabepfad `[<filename>-]<Endung>.pdf`
+//   variant-path(name, filename)  Ausgabepfad `[<filename>-]<Endung>.pdf` oder nach dem Muster mit `{}`
 //   variant-scope(name, filename) Scope-Kennung `[<filename>-]<Name>`
 //   preview-all-requested()       `--input vorschau=alle` gesetzt?
 //
@@ -168,6 +168,9 @@
 // die Kurzschreibweise den Wert aus dem Vorlagenaufruf; das spart einen
 // Durchlauf gegenüber dem reinen Lesen aus dem State und liefert dasselbe.
 #let started-state = state("schule/arbeitsblatt/started@1", false)
+
+// Kopfparameter `layout-fixes`, gelesen von `callout`.
+#let layout-fixes-state = state("schule/arbeitsblatt/layout-fixes@1", false)
 
 #let scope-start-label(scope) = label("schule-arbeitsblatt-start-" + scope)
 #let scope-end-label(scope) = label("schule-arbeitsblatt-end-" + scope)
@@ -505,6 +508,16 @@
   if type(width) not in (type(auto), length, ratio, relative, fraction) {
     check-type(package-name, kind, "width", width, (auto, relative), example: "8cm")
   }
+  // Reine Lösungsfassung mit `layout-fixes: true`: Ein Kasten zwischen
+  // zwei Aufgaben steht hinter den Lösungen der Aufgaben davor. Vorgabe ist
+  // `false`, damit fertige Blätter beim nächsten Bau gleich aussehen.
+  [#context if (
+      layout-fixes-state.get()
+        and aufgaben.internal.options-state.get().solutions == "only"
+        and not aufgaben.internal.in-task-state.get()
+    ) {
+      aufgaben.show-solutions(select: "pending")
+    }#aufgaben.internal.pending-label]
   context {
     let hook = aufgaben.internal.theme-hook("callout")
     if hook == none {
@@ -1015,12 +1028,24 @@
   names.map(name => (name, variant-overrides.at(name, default: (:))))
 }
 
-/// Ausgabepfad einer Fassung im Bündel: `[<filename>-]<Endung>.pdf`.
+// Name einer Fassung zum Lesen, für `{}` in `filename`.
+#let variant-labels = (
+  print: "Druck",
+  digital: "Digital",
+  solutions: "Lösung",
+  two-up: "Zweifach",
+)
+
+/// Ausgabepfad einer Fassung im Bündel: `[<filename>-]<Endung>.pdf`. Steht `{}`
+/// in `filename`, ist es ein Muster: `"Blatt ({})"` → `Blatt (Druck).pdf`.
 ///
 /// - name (str): Name der Fassung
-/// - filename (str, none): Vorsatz
+/// - filename (str, none): Vorsatz oder Muster mit `{}`
 /// -> str
 #let variant-path(name, filename) = {
+  if filename != none and "{}" in filename {
+    return filename.replace("{}", variant-labels.at(name, default: name)) + ".pdf"
+  }
   (if filename != none { filename + "-" } else { "" }) + variant-suffixes.at(name, default: name) + ".pdf"
 }
 

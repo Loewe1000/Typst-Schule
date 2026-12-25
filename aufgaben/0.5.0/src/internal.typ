@@ -55,6 +55,9 @@
 //     material-figure-kind = "material"  ein Material
 //   Zähler dazu: `counter(figure.where(kind: task-figure-kind))` usw.
 //
+//   Sperre: `pending-label` an `context show-solutions(select: "pending")` in fremden
+//   Bausteinen (Kästen aus arbeitsblatt); in ausgegebenen Lösungen wirkungslos.
+//
 //   Reset-Marke: `reset-label` = <schule-aufgaben-reset> an `metadata("reset")`.
 //   `reset-tasks()` setzt sie vor dem Zurücksetzen; der Stand von `records-state`
 //   an dieser Stelle ist der Endstand des vorherigen Blocks (`final-records`).
@@ -414,6 +417,9 @@
 #let material-number-state = state("schule/aufgaben/material-number@1", 0)
 #let in-solution-state = state("schule/aufgaben/in-solution@1", false)
 #let shown-task-count-state = state("schule/aufgaben/shown-task-count@1", 0)
+// Label an `context show-solutions(select: "pending")` in fremden Bausteinen
+// (Kästen aus arbeitsblatt); innerhalb ausgegebener Lösungen wirkungslos.
+#let pending-label = label("schule/aufgaben/pending")
 #let in-task-state = state("schule/aufgaben/in-task@1", false)
 #let in-subtask-state = state("schule/aufgaben/in-subtask@1", false)
 #let material-count-before-state = state("schule/aufgaben/material-count-before@1", 0)

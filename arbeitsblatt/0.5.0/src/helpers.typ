@@ -12,36 +12,56 @@
 // Länge, Anteil und ihre Summe sind in Typst drei Typen.
 #let is-relative(value) = type(value) in (length, ratio, relative)
 
-/// Eine Lücke im Text: eine Linie, so breit wie der Inhalt.
+// Lösungseintrag in der gewählten Farbe; ohne `accent` unverändert.
+#let solution-text(accent, body) = if accent == auto { body } else { text(fill: accent, weight: "bold", body) }
+
+/// Eine Lücke im Text: eine Linie, so breit wie der Inhalt oder so breit wie
+/// `width`.
 ///
-/// Ohne Lösungen bleibt die Linie leer, der Inhalt bestimmt nur ihre Breite.
-/// Sind Lösungen sichtbar (`solutions` nicht `none`), steht der Inhalt auf der
-/// Linie.
+/// Ohne Lösungen bleibt die Linie leer. Sind Lösungen sichtbar (`solutions`
+/// nicht `none`), steht der Inhalt auf der Linie.
+///
+/// Mit `width` sind alle Lücken gleich lang und verraten die Länge des
+/// Lösungsworts nicht. Ist die Lösung länger, wird die Linie in Blatt und
+/// Lösung so lang wie sie.
 ///
 /// ```typ
 /// Die Hauptstadt von Frankreich ist #luecke[Paris].
 /// Der Wert ist #luecke(tight: true)[42].
+/// Die Hauptstadt von Frankreich ist #luecke(width: 3cm)[Paris].
 /// ```
 ///
-/// - tight (bool): ohne den Einzug von 2em vor dem Inhalt
+/// - tight (bool): ohne den Einzug von 2em vor dem Inhalt; mit `width` ohne Wirkung
+/// - width (auto, length): Länge der Linie; `auto` = so lang wie der Inhalt
+/// - accent (auto, color): Farbe des Lösungsworts, zugleich fett; `auto` = wie der Text
 /// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
-/// - body (content): Lösungswort; bestimmt die Breite der Lücke
+/// - body (content): Lösungswort
 /// -> content
-#let luecke(tight: false, ..deprecated, body) = {
+#let luecke(tight: false, width: auto, accent: auto, ..deprecated, body) = {
   check-positional(package-name, "luecke", (none,) * 1 + deprecated.pos(), max: 1, hint: "nur der Inhalt der Lücke steht ohne Namen")
   check-named(
     package-name,
     "luecke",
     deprecated,
-    removed: (
-      length: "die Breite bestimmt der Inhalt",
-      len: "die Breite bestimmt der Inhalt",
-      breite: "die Breite bestimmt der Inhalt",
-      width: "die Breite bestimmt der Inhalt",
-    ),
-    allowed: ("tight",),
+    renamed: (length: "width", len: "width", breite: "width", farbe: "accent"),
+    allowed: ("tight", "width", "accent"),
   )
   check-type(package-name, "luecke", "tight", tight, bool)
+  check-type(package-name, "luecke", "width", width, (auto, length), example: "3cm")
+  check-type(package-name, "luecke", "accent", accent, (auto, color), example: "red")
+  let entry = solution-text(accent, body)
+  if width != auto {
+    return context {
+      let needed = measure(entry).width + 0.4em.to-absolute()
+      // Die Linie liegt über `outset` unter dem Wort, das Wort bleibt auf der Zeile.
+      box(
+        width: calc.max(width.to-absolute(), needed),
+        stroke: (bottom: 0.5pt),
+        outset: (bottom: 0.3em),
+        std.align(center, if has-solutions() { entry } else { hide(entry) }),
+      )
+    }
+  }
   box(
     move(
       dy: 0.33em,
@@ -51,7 +71,7 @@
           #if not tight {
             h(2em)
           }
-          #context if has-solutions() { body } else { hide(body) }
+          #context if has-solutions() { entry } else { hide(entry) }
         ],
       ),
     ),
@@ -75,10 +95,11 @@
 ///
 /// - reserve (bool): den Platz im Blatt freihalten
 /// - fallback (content, none): Inhalt nur für das Blatt; ersetzt den freien Platz
+/// - accent (auto, color): Farbe des Lösungseintrags, zugleich fett; `auto` = wie der Text
 /// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
 /// - body (content): Lösungsinhalt
 /// -> content
-#let lsg(reserve: true, fallback: none, ..deprecated, body) = {
+#let lsg(reserve: true, fallback: none, accent: auto, ..deprecated, body) = {
   check-positional(package-name, "lsg", (none,) * 1 + deprecated.pos(), max: 1, hint: "nur der Lösungsinhalt steht ohne Namen")
   let given = deprecated.named()
   if reserve != true { given.insert("reserve", reserve) }
@@ -87,10 +108,12 @@
     package-name,
     "lsg",
     given,
-    renamed: (platz: "reserve", sonst: "fallback"),
-    allowed: ("reserve", "fallback"),
+    renamed: (platz: "reserve", sonst: "fallback", farbe: "accent"),
+    allowed: ("reserve", "fallback", "accent"),
   )
   check-type(package-name, "lsg", "reserve", reserve, bool)
+  check-type(package-name, "lsg", "accent", accent, (auto, color), example: "red")
+  let body = solution-text(accent, body)
   context {
     if has-solutions() { body } else if fallback != none { fallback } else if reserve {
       hide(body)
@@ -746,17 +769,49 @@
 
 // Ankreuzkästchen; `checked` setzt das Kreuz. Gleiche Größe mit und ohne Kreuz,
 // damit sich Blatt und Lösung nicht verschieben.
-#let cross-box(checked) = box(
+#let cross-box(checked, ink: black) = box(
   width: 0.85em,
   height: 0.85em,
   baseline: 0.1em,
   stroke: 0.6pt + luma(70),
   if checked {
-    let ink = 1.1pt + black
+    let ink = 1.1pt + ink
     place(std.line(start: (18%, 18%), end: (82%, 82%), stroke: ink))
     place(std.line(start: (18%, 82%), end: (82%, 18%), stroke: ink))
   },
 )
+
+/// Ein einzelnes Kästchen zum Ankreuzen, für Auswahlen im Satz oder in einer
+/// eigenen Anordnung. Das Kreuz steht nur in der Lösung; für eine Liste aus
+/// Aussagen gibt es `ankreuztabelle`.
+///
+/// ```typ
+/// Kupfer ist ein #ankreuzfeld(true) Leiter #ankreuzfeld(false) Isolator.
+/// ```
+///
+/// - answer (bool): gehört hier ein Kreuz hin?
+/// - accent (auto, color): Farbe des Kreuzes; `auto` = Schwarz
+/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// -> content
+#let ankreuzfeld(answer, accent: auto, ..deprecated) = {
+  check-positional(
+    package-name,
+    "ankreuzfeld",
+    (none,) + deprecated.pos(),
+    max: 1,
+    hint: "nur die Antwort steht ohne Namen: `ankreuzfeld(true)`",
+  )
+  check-named(
+    package-name,
+    "ankreuzfeld",
+    deprecated,
+    renamed: (farbe: "accent"),
+    allowed: ("accent",),
+  )
+  check-type(package-name, "ankreuzfeld", "answer", answer, bool)
+  check-type(package-name, "ankreuzfeld", "accent", accent, (auto, color), example: "red")
+  context cross-box(has-solutions() and answer, ink: if accent == auto { black } else { accent })
+}
 
 /// Eine Tabelle zum Ankreuzen: links die Aussagen, rechts je Wahlmöglichkeit
 /// ein Kästchen. Das Kreuz steht nur in der Lösung.
