@@ -9,6 +9,7 @@ kontur
 labor
 leiste
 riso
+siegel
 skizze
 # Chiffren
 atbash
