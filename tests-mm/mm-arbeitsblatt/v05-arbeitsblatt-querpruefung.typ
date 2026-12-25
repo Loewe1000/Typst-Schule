@@ -1,7 +1,7 @@
 // Querprüfung der Paketgrenzen: ein Blatt mit Bausteinen aus allen Paketen,
 // die mm-arbeitsblatt 0.5.0 weiterreicht (mm-aufgaben, mm-raster, mm-luecken,
 // Fremdnamen); Fachbausteine (mm-mathe, mm-physik, mm-informatik, mm-operatoren)
-// kommen aus eigenen Importen. mm-energie ist noch nicht gebaut: energy-sketch entfaellt hier.
+// kommen aus eigenen Importen (auch mm-energie).
 // erwartet: Kurzschreibweise
 // erwartet: Steigung
 // erwartet: M2-A
@@ -20,6 +20,7 @@
 #import "@preview/mm-mathe:0.5.0": geogebra-algebra, geogebra-cell, graphen, kreisdiagramm, steckbrief
 #import "@preview/mm-informatik:0.5.0": ascii-table, atbash, bin-to-dec, caesar, dec-to-bin, dec-to-hex, haeufigkeitsanalyse, hex-to-dec, rot13, text-to-blocks, vigenere
 #import "@preview/mm-operatoren:0.5.0": operator, operatoren-liste
+#import "@preview/mm-energie:0.5.0": energy-sketch
 #show: arbeitsblatt.with(
   title: [Querprüfung], class: "MA-08", theme: "atlas",
   solutions: "at-end", solutions-pagebreak: "before", points: "all", shortcodes: "all",
@@ -75,6 +76,7 @@ Regression: #type(reg) #constants.keys().len()
 
 #insert-a-word[Der #iaword[Hund] bellt, die #iaword[Katze] miaut.]
 #reset-iaword()
+#energy-sketch(([kinetisch], [potenziell]))
 C: #caesar("Hallo", key: 3) #vigenere("Hallo", key: "AB") #atbash("abc") #rot13("abc") #dec-to-bin(5) #bin-to-dec("101") #dec-to-hex(255) #hex-to-dec("ff")
 #ascii-table()
 #text-to-blocks("HALLO WELT")

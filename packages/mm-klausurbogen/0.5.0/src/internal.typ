@@ -1,6 +1,6 @@
 // Interne Helfer von klausurboegen. Keine zugesicherte Schnittstelle: Namen und
 // Signaturen dürfen sich in jeder Version ändern. Dokumente benutzen dieses
-// Modul nicht; `klassenarbeit` erreicht darüber die Arbeit auf dem Bogen
+// Modul nicht; `mm-klassenarbeit` erreicht darüber die Arbeit auf dem Bogen
 // (`answer-sheet-pages`) und die Prüftabellen (`renamed-parameters`,
 // `allowed-parameters`, `check-names`, `check-values`; die beiden letzten mit
 // `prefix: "answer-sheets."` für die Schlüssel eines Dictionarys).
@@ -32,7 +32,7 @@
 
 /// Alte Parameternamen von `klausurbögen` (0.0.1 bis 0.0.5) und ihr neuer Name.
 /// `weißer-rand` steht gefaltet als `weisser-rand`; `move` hieß `mv` in
-/// `klausurboegen-settings` von klassenarbeit 0.0.8.
+/// `klausurboegen-settings` von klassenarbeit 0.0.8 (heute `mm-klassenarbeit`).
 #let renamed-parameters = (
   "exam": "title",
   "subexam": "subtitle",
@@ -1220,7 +1220,7 @@
 }
 
 /// Vorlage für eine Arbeit auf dem Klausurbogen, ohne weiteres Paket.
-/// Dokumente erreichen sie über `klassenarbeit(answer-sheet-pages: …)`.
+/// Dokumente erreichen sie über `klassenarbeit(answer-sheet-pages: …)` aus `mm-klassenarbeit`.
 ///
 /// - ..args (arguments): alle Argumente wie bei `answer-sheet-pages`
 /// - body (content): die Arbeit
