@@ -147,3 +147,6 @@ faces
 framed
 levels
 corner
+# energy-sketch 0.5.0: gefüllte Säulen, schon in Blättern benutzt (Dezember 2026)
+fills
+gap
