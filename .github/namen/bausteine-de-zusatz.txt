@@ -2,3 +2,16 @@
 # Stand Gesamtabnahme 2026-11-15: brief, sitzordnung, wunschliste stehen jetzt in bausteine-de.txt.
 tabelle
 ankreuztabelle
+ankreuzfeld
+# mathematik 0.5.0 (Dezember 2026): Bausteintest bestanden, Fachwörter ohne englische Entsprechung im Unterricht
+umformung
+zahlenstrahl
+dreieck
+rechter-winkel
+winkelbogen
+quader
+netz
+pyramide
+saeulendiagramm
+baumdiagramm
+vierfeldertafel

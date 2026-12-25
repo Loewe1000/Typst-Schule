@@ -2,7 +2,7 @@
 // reset-tasks trennt Blöcke; select: "all" fasst sie mit Zwischensummen zusammen.
 // erwartet: \(2 P\.\)
 // erwartet: \[2 BE\]
-// erwartet: Aufgabe 1 − B +3 BE
+// erwartet: Aufgabe 1: B +3 BE
 // erwartet: Summe Teil A +2
 // erwartet: Summe Teil B +3
 // erwartet: Gesamtsumme +5

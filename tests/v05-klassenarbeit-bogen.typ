@@ -1,6 +1,6 @@
 // Arbeit direkt auf dem Klausurbogen; die Aufgabe der Rückseite ist die letzte.
-// erwartet: Aufgabe 3 − Rückseite 7 BE
-// erwartet: Aufgabe 1 − Eins 5 BE
+// erwartet: Aufgabe 3: Rückseite 7 BE
+// erwartet: Aufgabe 1: Eins 5 BE
 // erwartet: Ergebnis:
 // erwartet: Bitte frei lassen
 // nicht: Erwartungshorizont

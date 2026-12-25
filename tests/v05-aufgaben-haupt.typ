@@ -1,5 +1,5 @@
 // Hauptfunktionen: Aufgabe, Teilaufgaben, Lösung, Erwartung, Punktetabelle, Erwartungshorizont.
-// erwartet: Aufgabe 1 − Addition +4,5 BE
+// erwartet: Aufgabe 1: Addition +4,5 BE
 // erwartet: a\) erste +\[1,5 BE\]
 // erwartet: ★ zweite +\[1 BE\]
 // erwartet: Lösung a\)

@@ -252,6 +252,15 @@ Der Wert beträgt #luecke(tight: true)[42].
 Die Hauptstadt von Frankreich ist #luecke[Paris].
 ```)
 
+Mit `width` sind alle Lücken gleich lang und verraten nicht, wie lang das Wort ist. Ist die Lösung länger als `width`, wird die Linie in Blatt und Lösung so lang wie sie. `accent` setzt das Lösungswort fett und farbig:
+
+#example(```typ
+Ein #luecke(width: 3cm, accent: red)[Leiter] lässt Strom durch, ein #luecke(width: 3cm, accent: red)[Isolator] nicht.
+
+#set-options(solutions: "in-place")
+Ein #luecke(width: 3cm, accent: red)[Leiter] lässt Strom durch, ein #luecke(width: 3cm, accent: red)[Isolator] nicht.
+```)
+
 == `lsg`
 
 `lsg[…]` zeigt Inhalt nur mit sichtbaren Lösungen, und zwar an Ort und Stelle statt im Lösungskasten. Ohne Lösungen bleibt der Platz frei, damit sich Blatt und Lösung nicht verschieben.
@@ -268,6 +277,8 @@ Die Hauptstadt von Frankreich ist #luecke[Paris].
 #example(```typ
 #lsg(fallback: liniert(2))[Die Graphen sind an der $y$-Achse gespiegelt.]
 ```)
+
+`accent` setzt den Eintrag fett und farbig (`lsg(accent: red)[4]`), damit er sich vom gedruckten Text abhebt.
 
 = Tabellen zum Ausfüllen
 
@@ -366,6 +377,15 @@ Mit `choices` gibt es beliebig viele Spalten. Die Antwort ist dann eine der Wahl
   ([Vermutung], none),
   ([Beobachtung], [wird dunkler]),
 )
+```)
+
+Ein einzelnes Kästchen ist `ankreuzfeld(…)`, für Auswahlen im Satz oder in einer eigenen Anordnung. Das Argument sagt, ob hier ein Kreuz hingehört; es erscheint nur in der Lösung:
+
+#example(```typ
+Kupfer ist ein #ankreuzfeld(true) Leiter #h(1em) #ankreuzfeld(false) Isolator.
+
+#set-options(solutions: "in-place")
+Kupfer ist ein #ankreuzfeld(true, accent: red) Leiter #h(1em) #ankreuzfeld(false) Isolator.
 ```)
 
 `header: auto` setzt „Aussage“ und die Wahlmöglichkeiten, `none` lässt den Kopf weg. `row-height`, `striped`, `font-size` und `breakable` wirken wie bei `tabelle`.
@@ -653,7 +673,14 @@ Ohne weitere Angabe entstehen `digital.pdf` und `loesung.pdf`. `variants` wählt
   [`"two-up"`], [`zweifach.pdf`], [Kopiervorlage: jede Seite zweimal auf einem Bogen],
 )
 
-`filename` setzt einen Vorsatz vor die Dateinamen (`quadratische-funktionen-druck.pdf`).
+`filename` setzt einen Vorsatz vor die Dateinamen (`quadratische-funktionen-druck.pdf`). Steht `{}` darin, ist es ein Muster, und `{}` wird zum Namen der Fassung: `filename: "02 Quadratische Funktionen ({})"` ergibt `02 Quadratische Funktionen (Druck).pdf`, `… (Digital).pdf`, `… (Lösung).pdf` und `… (Zweifach).pdf`. Eigene Fassungen setzen ihren Namen ein. `path` in `variant-overrides` hat Vorrang.
+
+=== Zwei Korrekturen am Satz: `layout-fixes`
+
+Neue Blätter setzen `layout-fixes: true` in den Kopf. Der Schalter behebt zwei Fehler, die sich nicht still beheben ließen, weil fertige Blätter danach anders aussähen:
+
+- In der reinen Lösungsfassung erscheint die Lösung einer Aufgabe erst, wenn die nächste beginnt. Ein Kasten dazwischen steht deshalb vor ihr. Mit `layout-fixes: true` steht er dahinter, also in der Reihenfolge der Quelle; `#context show-solutions(select: "pending")` vor dem Kasten entfällt.
+- Beginnt eine Seite mit kleinerer Schrift, übernimmt der Kopf deren Abstände und rückt nach unten. Mit `layout-fixes: true` bleibt er an seiner Stelle; `#place(top)[]` am Anfang entfällt.
 
 `variant-overrides` ändert je Fassung einzelne Kopfparameter und legt eigene Fassungen an. Jeder Kopfparameter außer den vier Bündelparametern ist erlaubt; der Schlüssel `path` ersetzt den Ausgabepfad einer Fassung ganz.
 
@@ -1110,7 +1137,7 @@ Die Kopfparameter von `arbeitsblatt` und `arbeitsblatt-einzeln` stehen einmal in
   read("../src/helpers.typ"),
   name: "helpers",
   only: (
-    "luecke", "lsg", "tabelle", "ankreuztabelle", "workspace", "minipage", "conditional-pagebreak", "qr-code", "qr-box", "icon-link",
+    "luecke", "lsg", "tabelle", "ankreuzfeld", "ankreuztabelle", "workspace", "minipage", "conditional-pagebreak", "qr-code", "qr-box", "icon-link",
     "canvas", "qty", "num", "unit",
   ),
   sort: false,
