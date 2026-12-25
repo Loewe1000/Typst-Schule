@@ -36,7 +36,7 @@
   page-settings: (default: (:), types: (dictionary,), only: none, text: "weitere Argumente für `set page`, zum Beispiel `margin`, `columns`, `header-ascent`"),
   theme: (default: auto, types: (auto, str, dictionary, function), only: none, text: "Gestaltung: `auto` = klassisch, ein Name aus `themes` (`\"klar\"`, `\"atlas\"`, `\"skizze\"`, `\"labor\"`, `\"kontur\"`, `\"leiste\"`, `\"riso\"`, `\"bauhaus\"`, `\"siegel\"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`"),
   accent: (default: auto, types: (auto, color), only: none, text: "Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel"),
-  font: (default: auto, types: (auto, str, array), only: none, text: "Textschrift; `auto` = Schrift des Themes, sonst `\"Myriad Pro\"`"),
+  font: (default: auto, types: (auto, str, array), only: none, text: "Textschrift; `auto` = Schrift des Themes, sonst `\"Source Sans 3\"`"),
   math-font: (default: auto, types: (auto, str, array), only: none, text: "Formelschrift; `auto` = Schrift des Themes, sonst `\"Fira Math\"`"),
   font-size: (default: auto, types: (auto, length), only: none, text: "Grundschriftgröße; `auto` = Größe des Themes, sonst `12pt`"),
   title-font-size: (default: auto, types: (auto, length), only: none, text: "Größe des Titels in der Kopfzeile; `auto` = Größe des Themes, sonst `16pt`"),

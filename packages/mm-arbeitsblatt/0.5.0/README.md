@@ -47,9 +47,9 @@ Das Paket bringt keine Schriften mit. Jedes Theme nennt seine Wunschschrift und 
 
 | Theme | Schrift (Ersatz) | Auszeichnungsschrift (Ersatz) |
 |---|---|---|
-| Vorgabe (ohne Theme) | Myriad Pro (PT Sans, Fira Sans) | – |
+| Vorgabe (ohne Theme) | Source Sans 3 (PT Sans, Fira Sans) | – |
 | `klar` | Avenir Next (Nunito Sans, Lato) | – |
-| `atlas` | Myriad Pro (PT Sans) | – |
+| `atlas` | Source Sans 3 (PT Sans) | – |
 | `skizze` | SF Pro Rounded (Nunito, Fira Sans) | Playpen Sans (Fira Sans) |
 | `labor` | Fira Sans (PT Sans) | Fira Code (DejaVu Sans Mono) |
 | `kontur` | Helvetica Neue (Arimo, Fira Sans) | Futura (Jost, Fira Sans) |

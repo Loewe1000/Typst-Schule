@@ -465,9 +465,9 @@
     corner: a => a, corner-mark: "dot", tip: "circle", tip-edge: auto,
     wheel: (rgb("#2f6fb5"), rgb("#e8573c"), rgb("#f2b632"), rgb("#2e9e5b"), rgb("#8a5cc7"), rgb("#19a7bd")),
     pips: true, label: "field", pill: none, field: white, field-stroke: none, ink: rgb("#1f2933"), weight: auto,
-    font: (text: ("Myriad Pro", "Fira Sans", "Lato", "PT Sans", "New Computer Modern"), math: "Fira Math", weight: 400), math: auto,
+    font: (text: ("Source Sans 3", "Fira Sans", "Lato", "PT Sans", "New Computer Modern"), math: "Fira Math", weight: 400), math: auto,
     answer: rgb("#e8573c"), task: a => a.darken(38%), divider: "line", shadow: none,
-    accent: ma-blue, chrome: ("Myriad Pro", "Fira Sans", "Lato", "PT Sans", "New Computer Modern"), display: ("Myriad Pro", "Fira Sans", "Lato", "PT Sans", "New Computer Modern"), code: none,
+    accent: ma-blue, chrome: ("Source Sans 3", "Fira Sans", "Lato", "PT Sans", "New Computer Modern"), display: ("Source Sans 3", "Fira Sans", "Lato", "PT Sans", "New Computer Modern"), code: none,
     head: "band", back-style: "circles", wordmark: "tile"),
   // Verspielt für die Unterstufe (arbeitsblatt: skizze): Kreidetöne,
   // gestrichelte Felder, Handschrift, Titel auf Klebeband.

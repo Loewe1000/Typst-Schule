@@ -66,7 +66,7 @@ Untertitel. Ein eigenes Logo wird als Inhalt übergeben, nicht als Dateiname:
 
 ## Schriften
 
-Der Bogen ist für die Schrift Myriad Pro gesetzt, die nicht frei verfügbar ist.
+Der Bogen ist für die freie Schrift Source Sans 3 gesetzt; dahinter stehen die Ersatzschriften Fira Sans, PT Sans und New Computer Modern Sans.
 Ist sie nicht installiert, fällt der Text der Reihe nach auf Source Sans 3,
 Fira Sans, PT Sans und New Computer Modern Sans zurück. Das Paket liefert keine
 Schriften mit.

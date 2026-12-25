@@ -24,8 +24,8 @@
 
 // ─── Prüftabellen ────────────────────────────────────────────────────────────
 
-/// Schriftliste: Myriad Pro, sonst offene Rückfälle ähnlicher Strichstärke.
-#let font-stack = ("Myriad Pro", "Source Sans 3", "Fira Sans", "PT Sans", "New Computer Modern Sans")
+/// Schriftliste: Source Sans 3, dann offene Rückfälle ähnlicher Strichstärke.
+#let font-stack = ("Source Sans 3", "Fira Sans", "PT Sans", "New Computer Modern Sans")
 
 /// Paketname für die Fehlermeldungen.
 #let package = "mm-klausurbogen"

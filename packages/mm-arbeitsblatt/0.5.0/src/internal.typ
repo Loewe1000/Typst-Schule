@@ -91,7 +91,7 @@
 //
 //   Schlüssel                Typ, Bedeutung, Vorgabe ohne Eintrag
 //   name                     str, Name des Themes (nur für Meldungen)
-//   font                     str | array, Textschrift ("Myriad Pro")
+//   font                     str | array, Textschrift ("Source Sans 3")
 //   math-font                str | array, Formelschrift ("Fira Math")
 //   font-size                length (12pt)
 //   title-font-size          length (16pt)

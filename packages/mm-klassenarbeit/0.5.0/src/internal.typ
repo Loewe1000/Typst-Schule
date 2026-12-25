@@ -675,7 +675,7 @@
   date: none,
   teacher: none,
   logo: none,
-  font: ("Myriad Pro", "PT Sans", "Fira Sans"),
+  font: ("Source Sans 3", "PT Sans", "Fira Sans"),
   name-line: none,
 ) = {
   set text(font: font, hyphenate: true, lang: "de")
@@ -836,8 +836,8 @@
     }
   }
   let font = if settings.font != auto { settings.font } else if theme != none {
-    theme.at("font", default: ("Myriad Pro", "PT Sans", "Fira Sans"))
-  } else { ("Myriad Pro", "PT Sans", "Fira Sans") }
+    theme.at("font", default: ("Source Sans 3", "PT Sans", "Fira Sans"))
+  } else { ("Source Sans 3", "PT Sans", "Fira Sans") }
   font = (..if type(font) == array { font } else { (font,) }, "PT Sans", "Fira Sans", "New Computer Modern Sans", "DejaVu Sans")
 
   let name-line = if name-field != none {

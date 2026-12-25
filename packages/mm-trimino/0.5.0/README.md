@@ -47,7 +47,7 @@ Tinte zeichnen.
 | `"riso"` (Standard) | Pastell je Kärtchen, weiße Felder mit Haarlinie, zweifarbige Drachen in den Ecken; Rückseite creme mit Pastellkonfetti und buntem Schriftzug |
 | `"klar"` | schwarz-weiß, kopierfest, ab Klasse 9; Grauleiter mit Augen |
 | `"leiste"` | violette Leiste an jeder Kante, Beschriftungen darin |
-| `"atlas"` | wie ein modernes Schulbuch: Kärtchen in der Fachfarbe getönt, weiße runde Felder, Titelband mit Kreisen (Myriad Pro) |
+| `"atlas"` | wie ein modernes Schulbuch: Kärtchen in der Fachfarbe getönt, weiße runde Felder, Titelband mit Kreisen (Source Sans 3) |
 | `"skizze"` | verspielt für die Unterstufe: Kreidetöne, gestrichelte Felder, Titel auf Klebeband (Playpen Sans) |
 | `"labor"` | technisch für MINT: Haarlinien, Messskalen, Fira Code für Nummern, Millimeterpapier auf der Rückseite |
 | `"kontur"` | plakativ: dicke schwarze Umrisse, harte Schatten in der Akzentfarbe, Futura-Versalien |
@@ -72,7 +72,7 @@ steht immer in Fira Math.
 ## Schriften
 
 Das Paket enthält keine Schriftdateien. Die Themes nennen ihre Wunschschriften
-(`atlas` Myriad Pro, `skizze` SF Pro Rounded und Playpen Sans, `labor` Fira
+(`atlas` Source Sans 3, `skizze` SF Pro Rounded und Playpen Sans, `labor` Fira
 Code, `kontur` Helvetica Neue und Futura); fehlt eine, steht die nächste in der
 Liste: Fira Sans, Lato, PT Sans, zuletzt New Computer Modern, das Typst
 mitbringt. Empfohlen und frei verfügbar sind Fira Sans, Fira Math und Fira

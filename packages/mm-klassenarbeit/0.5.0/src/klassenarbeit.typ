@@ -75,7 +75,7 @@
 /// - page-settings (dictionary): weitere Argumente für `set page`, zum Beispiel `margin` (Vorgabe: oben und unten 1 cm, links und rechts 1,5 cm) oder `header-ascent` (Abstand Kopf – Text, Vorgabe 14 pt)
 /// - theme (auto, str, dictionary, function): Gestaltung von Aufgaben, Kästen, Lösungen und Schrift wie in `arbeitsblatt`; Kopf, Ränder, Fußzeile und Hintergrund bleiben die der Klassenarbeit
 /// - accent (auto, color): Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel
-/// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `("Myriad Pro", "PT Sans", "Fira Sans")`
+/// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `("Source Sans 3", "PT Sans", "Fira Sans")`
 /// - math-font (auto, str, array): Formelschrift; `auto` = Schrift des Themes, sonst `"Fira Math"`
 /// - font-size (auto, length): Grundschriftgröße; `auto` = Größe des Themes, sonst `12pt`
 /// - title-font-size (auto, length): Titelgröße des Themes; der Kopf der Klassenarbeit setzt den Titel immer in `16pt`

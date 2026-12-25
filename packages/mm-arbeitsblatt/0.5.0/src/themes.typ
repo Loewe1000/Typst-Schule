@@ -165,7 +165,7 @@
   ))
   (
     name: "atlas",
-    font: ("Myriad Pro", "PT Sans"),
+    font: ("Source Sans 3", "PT Sans"),
     math-font: "Fira Math",
     font-size: 11pt,
     title-font-size: 21pt,

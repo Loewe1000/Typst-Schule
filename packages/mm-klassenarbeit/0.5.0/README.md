@@ -81,7 +81,7 @@ erzeugt `Klassenarbeit Nr. 2.pdf`, `Klassenarbeit Nr. 2 - Lösung.pdf` und, mit 
 
 ## Schriften
 
-Das Paket bringt keine Schriften mit. Die Vorgabe ist Myriad Pro; dahinter stehen die offenen Ersatzschriften PT Sans, Fira Sans, New Computer Modern Sans und DejaVu Sans. Ist keine installiert, nimmt Typst eine eingebaute Schrift, und das Blatt bleibt lesbar. Typst meldet dann Warnungen der Art „unknown font family“; sie sind harmlos und verschwinden, sobald die Schriften installiert sind (PT Sans und Fira Sans gibt es bei Google Fonts). Mit `font:` und `math-font:` setzt du eigene Schriften.
+Das Paket bringt keine Schriften mit. Die Vorgabe ist Source Sans 3; dahinter stehen die offenen Ersatzschriften PT Sans, Fira Sans, New Computer Modern Sans und DejaVu Sans. Ist keine installiert, nimmt Typst eine eingebaute Schrift, und das Blatt bleibt lesbar. Typst meldet dann Warnungen der Art „unknown font family“; sie sind harmlos und verschwinden, sobald die Schriften installiert sind (PT Sans und Fira Sans gibt es bei Google Fonts). Mit `font:` und `math-font:` setzt du eigene Schriften.
 
 ## Umstieg von älteren Versionen
 

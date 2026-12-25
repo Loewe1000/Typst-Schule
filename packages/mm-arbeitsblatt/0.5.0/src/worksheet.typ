@@ -80,7 +80,7 @@
   let theme = resolve-theme(options.theme, accent: options.accent, class: theme-class, function: function)
   let themed(name, default) = if theme != none { theme.at(name, default: default) } else { default }
   let theme-header = if options.header == auto { themed("header", none) } else { none }
-  let font = if options.font == auto { themed("font", ("Myriad Pro", "PT Sans")) } else { options.font }
+  let font = if options.font == auto { themed("font", ("Source Sans 3", "PT Sans")) } else { options.font }
   let math-font = if options.math-font == auto { themed("math-font", "Fira Math") } else { options.math-font }
   let font-size = if options.font-size == auto { themed("font-size", 12pt) } else { options.font-size }
   let title-font-size = if options.title-font-size == auto { themed("title-font-size", 16pt) } else {
@@ -638,7 +638,7 @@
 /// - page-settings (dictionary): weitere Argumente für `set page`, zum Beispiel `margin`, `columns`, `header-ascent`
 /// - theme (auto, str, dictionary, function): Gestaltung: `auto` = klassisch, ein Name aus `themes` (`"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"`, `"siegel"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`
 /// - accent (auto, color): Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel
-/// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `"Myriad Pro"`
+/// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `"Source Sans 3"`
 /// - math-font (auto, str, array): Formelschrift; `auto` = Schrift des Themes, sonst `"Fira Math"`
 /// - font-size (auto, length): Grundschriftgröße; `auto` = Größe des Themes, sonst `12pt`
 /// - title-font-size (auto, length): Größe des Titels in der Kopfzeile; `auto` = Größe des Themes, sonst `16pt`
@@ -797,7 +797,7 @@
 /// - page-settings (dictionary): weitere Argumente für `set page`, zum Beispiel `margin`, `columns`, `header-ascent`
 /// - theme (auto, str, dictionary, function): Gestaltung: `auto` = klassisch, ein Name aus `themes` (`"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"`, `"siegel"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`
 /// - accent (auto, color): Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel
-/// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `"Myriad Pro"`
+/// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `"Source Sans 3"`
 /// - math-font (auto, str, array): Formelschrift; `auto` = Schrift des Themes, sonst `"Fira Math"`
 /// - font-size (auto, length): Grundschriftgröße; `auto` = Größe des Themes, sonst `12pt`
 /// - title-font-size (auto, length): Größe des Titels in der Kopfzeile; `auto` = Größe des Themes, sonst `16pt`
