@@ -1,0 +1,13 @@
+[package]
+name = "mm-raster"
+version = "0.5.0"
+entrypoint = "src/lib.typ"
+authors = ["Alexander Schulz <@Loewe1000>", "Lukas Köhl"]
+license = "MIT"
+description = "Draw squared and lined writing areas for worksheets."
+repository = "https://github.com/Loewe1000/Typst-Schule"
+keywords = ["Kariert", "Liniert", "Schreibfeld", "Arbeitsblatt", "Schule", "squared paper", "lined paper", "writing area", "worksheet", "grid"]
+categories = ["components", "layout"]
+disciplines = ["education"]
+compiler = "0.15.0"
+exclude = ["*.pdf"]
