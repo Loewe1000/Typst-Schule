@@ -19,3 +19,6 @@
 [submodule "classmates/0.1.0"]
 	path = classmates/0.1.0
 	url = https://github.com/lkoehl/classmates.git
+[submodule "typstage/0.6.0"]
+	path = typstage/0.6.0
+	url = https://github.com/Loewe1000/typstage.git
