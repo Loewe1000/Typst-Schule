@@ -4,7 +4,7 @@
 // erwartet: 9a - MÜ
 // erwartet: Name: Mia Schneider
 // erwartet: Hilfsmittel: Taschenrechner
-// erwartet: Aufgabe 1 − Nullstellen 6 BE
+// erwartet: Aufgabe 1: Nullstellen 6 BE
 // erwartet: \[3 BE\]
 // erwartet: Seite 1 von 1
 // erwartet: Erwartungshorizont

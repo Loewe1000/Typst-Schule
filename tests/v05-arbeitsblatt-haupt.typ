@@ -1,7 +1,7 @@
 // Hauptfunktionen: Vorlage, Kurzschreibweise, Lücke, lsg, Spalten, Kästen, Einheiten, Links.
 // erwartet: Brüche
 // erwartet: MA-06
-// erwartet: Aufgabe 1 − Kürzen
+// erwartet: Aufgabe 1: Kürzen
 // erwartet: a\) Kürze
 // erwartet: b\) Erweitere
 // erwartet: Die Hälfte ist

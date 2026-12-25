@@ -130,3 +130,23 @@ copies
 copy
 striped
 choices
+fixes
+# mathematik 0.5.0, Geometrie, Zahlenstrahl, Diagramme (Dezember 2026)
+avoid
+graded
+graphs
+altitudes
+angle
+angles
+sides
+arrows
+numbers
+diagonals
+hidden
+faces
+framed
+levels
+corner
+# energy-sketch 0.5.0: gefüllte Säulen, schon in Blättern benutzt (Dezember 2026)
+fills
+gap

@@ -16,7 +16,7 @@
 #import "@schule/arbeitsblatt:0.5.0": (
   // Vorlagen und Helfer
   arbeitsblatt, arbeitsblatt-einzeln, callout-style, conditional-pagebreak, icon-link, lsg, luecke, minipage,
-  qr-box, qr-code, subject-accents, subject-names, tabelle, ankreuztabelle, themes, workspace,
+  qr-box, qr-code, subject-accents, subject-names, tabelle, ankreuzfeld, ankreuztabelle, themes, workspace,
   // Kästen
   abstract, conclusion, danger, error, example, experiment, goal, idea, info, memo, notify, question, success, tip,
   warning,
