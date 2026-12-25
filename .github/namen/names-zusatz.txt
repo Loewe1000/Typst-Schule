@@ -1,3 +1,10 @@
 hathi
 wasm
 typst
+# Formelzeichen am Dreieck (mathematik, `dreieck`)
+a
+b
+c
+alpha
+beta
+gamma

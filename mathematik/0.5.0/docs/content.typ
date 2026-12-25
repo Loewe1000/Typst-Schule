@@ -12,9 +12,9 @@
 
 = Über dieses Paket
 
-Das `mathematik`-Paket stellt Werkzeuge für den Mathematikunterricht bereit: Funktionsgraphen im Koordinatensystem, Steckbriefaufgaben, Kreisdiagramme und die nachgebildete Algebra-Ansicht von GeoGebra.
+Das `mathematik`-Paket stellt Werkzeuge für den Mathematikunterricht bereit: Funktionsgraphen im Koordinatensystem, Steckbriefaufgaben, Umformungen, Zahlenstrahl, Dreiecke, Körper und Netze, Diagramme, Vierfeldertafeln und die nachgebildete Algebra-Ansicht von GeoGebra.
 
-Die Bausteine tragen deutsche Namen (`graphen`, `steckbrief`, `kreisdiagramm`), alles in den Klammern ist englisch (`domain:`, `step:`, `areas:`).
+Die Bausteine tragen deutsche Namen (`graphen`, `dreieck`, `baumdiagramm`), alles in den Klammern ist englisch (`domain:`, `step:`, `areas:`).
 
 Dieses Handbuch gliedert sich wie folgt:
 
@@ -23,7 +23,14 @@ Dieses Handbuch gliedert sich wie folgt:
 + *Koordinatensystem* -- Achsen, Gitter, Größe
 + *Messreihen* -- Datenpunkte aus physik oder aus Zahlenreihen
 + *Steckbrief* -- Polynomfunktion aus Bedingungen
++ *Umformungen* -- Gleichungen Schritt für Schritt lösen
++ *Zahlenstrahl* -- Zahlen ablesen, eintragen, springen
++ *Dreiecke und Winkel* -- Planfiguren aus drei Stücken
++ *Körper und Netze* -- Quader, Pyramide, Würfelnetze
 + *Kreisdiagramm* -- Anteile darstellen
++ *Säulendiagramm* -- Häufigkeiten vergleichen
++ *Baumdiagramm* -- mehrstufige Zufallsversuche
++ *Vierfeldertafel* -- zwei Merkmale auszählen
 + *GeoGebra* -- die Algebra-Ansicht nachbilden
 + *Fehlermeldungen* -- was das Paket bei falschen Angaben meldet
 + *Umstieg auf 0.5.0* -- alte und neue Namen
@@ -39,12 +46,16 @@ Dieses Handbuch gliedert sich wie folgt:
 #let sb = steckbrief("f(0)=2", "f'(0)=0", "f(2)=0", "f'(2)=0")
 Gesucht ist #sb.ansatz, gefunden: #sb.math
 
+#umformung(($3x + 2 = 11$, $-2$), ($3x = 9$, $:3$), $x = 3$)
+
+#dreieck(a: 3, b: 4, gamma: 90deg)
+
 #kreisdiagramm((("Äpfel", 35), ("Birnen", 45), ("Kirschen", 20)))
 ```)
 
-Wer `arbeitsblatt` oder `klassenarbeit` ab 0.5.0 benutzt, bekommt `graphen`, `steckbrief`, `kreisdiagramm`, `geogebra-algebra` und `geogebra-cell` von dort; nur `geogebra-style` braucht die eigene Importzeile.
+Wer `arbeitsblatt` oder `klassenarbeit` ab 0.5.0 benutzt, bekommt `graphen`, `steckbrief`, `kreisdiagramm`, `geogebra-algebra` und `geogebra-cell` von dort; alle anderen Bausteine brauchen eine eigene Importzeile: `#import "@schule/mathematik:0.5.0": dreieck, zahlenstrahl`.
 
-Das Paket benutzt `cetz` 0.4.2, `cetz-plot` 0.1.3, `eqalc` 0.1.3, `fancy-units` 0.1.1, `zero` 0.5.0 und `@schule/physik:0.5.0`.
+Das Paket benutzt `cetz` 0.4.2, `cetz-plot` 0.1.3, `eqalc` 0.1.3, `fancy-units` 0.1.1, `zero` 0.5.0 und `@schule/physik:0.5.0`. Erst wenn ein Säulendiagramm oder ein Baumdiagramm gesetzt wird, kommen `lilaq` 0.7.0 und `tdtr` 0.6.1 dazu.
 
 = Graphen
 
@@ -215,6 +226,34 @@ Ohne Angabe ist eine Einheit auf jeder Achse 1 cm lang. `width` und `height` leg
 - `step: (x: 2)` -- nur die x-Achse; die andere Achse behält die Vorgabe
 - `grid-lines: "all"` (Vorgabe), `"major"`, `"minor"` oder `none`
 
+`graded-grid: true` setzt das Gitter in zwei Stärken: Die Linien der Hauptschritte sind kräftiger, die der Nebenschritte feiner. So lassen sich Werte leichter ablesen.
+
+#example(```typ
+#graphen(
+  $0,5 x + 1$,
+  domain: (x: (-2, 4), y: (-1, 4)),
+  step: (1, 0.5),
+  graded-grid: true,
+)
+```)
+
+== Zahlen, die den Graphen ausweichen
+
+Läuft ein Graph an den Achsen entlang, steht er oft auf den Zahlen. Mit `avoid-graphs: true` sucht sich jede Zahl einen freien Platz an ihrem Teilstrich: zuerst den gewohnten, dann die andere Seite der Achse, dann leicht verschoben. Sie weicht auch Punkten, Messpunkten und anderen Zahlen aus und steht auf weißem Grund.
+
+#example(```typ
+#let kurve = $x^2 - 2x - 3$
+#let bereich = (x: (-3, 5), y: (-5, 6))
+#grid(
+  columns: 2,
+  column-gutter: 1cm,
+  graphen(kurve, domain: bereich, width: 5cm, height: 6cm),
+  graphen(kurve, domain: bereich, width: 5cm, height: 6cm, avoid-graphs: true),
+)
+```)
+
+Findet eine Zahl nirgends Platz, entfällt sie, solange an ihrer Achse mehr als drei Zahlen stehen. Zu große Zahlen werden etwas kleiner, damit Nachbarn sich nicht berühren. Ohne die beiden Angaben sieht jedes Koordinatensystem aus wie bisher.
+
 == Achsenbeschriftung
 
 `labels` ist das Paar `(x-Achse, y-Achse)`. Ein Eintrag `auto` behält die Vorgabe, `none` lässt die Beschriftung weg.
@@ -329,6 +368,173 @@ Die Koeffizienten heißen der Reihe nach $a$, $b$, $c$, …; bei mehr als fünf 
 #(sb.math-digits)(4), #sb.coefficients.a
 ```)
 
+= Umformungen
+
+`umformung` setzt eine Gleichung und ihre Umformungen untereinander, am Gleichheitszeichen ausgerichtet. Jede Zeile ist eine Gleichung oder ein Paar aus Gleichung und Rechenschritt; der senkrechte Strich kommt von selbst.
+
+#example(```typ
+#umformung(
+  ($3x + 2 = 11$, $-2$),
+  ($3x = 9$, $:3$),
+  $x = 3$,
+)
+```)
+
+Ungleichungen und Brüche gehen genauso. Eine Zeile ohne Relationszeichen steht über die ganze Breite.
+
+#example(```typ
+#grid(
+  columns: 2,
+  column-gutter: 2cm,
+  umformung(
+    ($x/2 - 1/3 <= 4x$, $dot 6$),
+    ($3x - 2 <= 24x$, $-3x$),
+    ($-2 <= 21x$, $:21$),
+    $-2/21 <= x$,
+  ),
+  umformung(
+    ($2(x + 1) = 2x$, $-2x$),
+    $2 = 0$,
+    [keine Lösung],
+    accent: red,
+  ),
+)
+```)
+
+- `accent`: Farbe der Rechenschritte
+- `row-gutter`: Abstand der Zeilen
+
+= Zahlenstrahl
+
+`zahlenstrahl` zeichnet einen Zahlenstrahl; beginnt der Bereich unter 0, wird daraus eine Zahlengerade. `step` ist der Abstand der beschrifteten Striche oder das Paar `(Hauptschritt, Nebenschritt)`.
+
+#example(```typ
+#zahlenstrahl(
+  domain: (0, 10),
+  marks: ((at: 3, body: [A]), (at: 7.5, body: [B], accent: blue)),
+)
+```)
+
+`blanks` setzt Kästchen zum Ausfüllen. Mit `(at: 70, body: lsg[70])` steht der Wert nur in der Lösung; `lsg` kommt aus `arbeitsblatt`.
+
+#example(```typ
+#zahlenstrahl(domain: (0, 100), step: (50, 10), blanks: (20, 70))
+```)
+
+`arrows` zeichnet Sprünge, zum Beispiel für das Rechnen mit negativen Zahlen.
+
+#example(```typ
+#zahlenstrahl(
+  domain: (-5, 5),
+  arrows: ((from: -2, to: 3, body: $+5$),),
+)
+```)
+
+`numbers` bestimmt die Zahlen am Strahl: `none` lässt sie weg, ein Array nennt einzelne, eine Funktion macht aus dem Wert die Beschriftung, etwa einen Bruch.
+
+#example(```typ
+#zahlenstrahl(domain: (0, 2), step: (0.5, 0.25), numbers: n => $#(4 * n) / 4$, width: 9cm)
+
+#zahlenstrahl(domain: (0, 1), step: 0.1, numbers: (0, 1), width: 9cm)
+```)
+
+= Dreiecke und Winkel
+
+== Dreieck aus drei Stücken
+
+`dreieck` rechnet aus drei Stücken das Dreieck aus. Seiten sind Zahlen (eine Einheit ist 1 cm lang, `unit` ändert das), Winkel tragen `deg`. Die Seite $c$ liegt unten, die Ecken stehen gegen den Uhrzeigersinn. Ein rechter Winkel wird erkannt und markiert.
+
+#example(```typ
+#dreieck(a: 3, b: 4, gamma: 90deg)
+#h(1cm)
+#dreieck(c: 4, alpha: 40deg, beta: 60deg, angles: auto)
+```)
+
+Welche Stücke zusammenpassen, prüft das Paket: Es meldet, wenn kein Dreieck entsteht oder wenn zwei verschiedene möglich sind.
+
+== Beschriftung
+
+`sides`, `angles` und `corners` beschriften Seiten, Winkel und Ecken. `auto` setzt die üblichen Namen, `none` keine, ein Dictionary nur die genannten. Vorgabe sind die Namen der Ecken und Seiten.
+
+#example(```typ
+#dreieck(
+  (0, 0), (4, 0), (1, 2.5),
+  sides: (c: [4 cm], a: auto),
+  angles: (alpha: [68°], beta: [40°]),
+  altitudes: (c: $h_c$),
+  fill: blue.lighten(85%),
+)
+```)
+
+Statt der Stücke stehen hier drei Eckpunkte. `altitudes` zeichnet Höhen ein, genannt nach der Seite, auf der sie stehen: `("c",)` oder mit Namen `(c: $h_c$)`. Bei stumpfen Winkeln wird die Seite verlängert.
+
+#example(```typ
+#dreieck(a: 5, b: 2, c: 4, altitudes: ("b",), sides: (b: auto))
+#h(1cm)
+#dreieck(a: 3, c: 3.4, beta: 90deg, right-angle: "arc", rotation: 20deg)
+```)
+
+== Eigene Figuren
+
+`rechter-winkel` und `winkelbogen` sind Zeichenbefehle für ein eigenes `cetz.canvas` (CeTZ 0.4.2). Beide nehmen drei Punkte, der Scheitel steht in der Mitte. Mit `canvas: false` gibt auch `dreieck` nur seine Zeichenbefehle zurück; dasselbe gilt für `quader`, `netz` und `pyramide`.
+
+#example(```typ
+#import "@preview/cetz:0.4.2"
+
+#cetz.canvas({
+  import cetz.draw: line, content
+  dreieck((0, 0), (6, 0), (6, 3), canvas: false, sides: none, corners: ($A$, $B$, $C$))
+  line((4, 0), (4, 2))
+  rechter-winkel((0, 0), (4, 0), (4, 2))
+  winkelbogen((6, 0), (0, 0), (6, 3), body: $alpha$, fill: yellow.lighten(60%))
+  content((4, 2.35), $E$)
+})
+```)
+
+= Körper und Netze
+
+== Quader
+
+`quader` nimmt Breite, Tiefe und Höhe. Das Schrägbild verkürzt Kanten nach hinten auf die Hälfte; verdeckte Kanten sind gestrichelt.
+
+#example(```typ
+#quader(3, 2, 1.5)
+#h(1cm)
+#quader(2, 2, 2, labels: (a: [2 cm]), fill: blue, corners: true)
+#h(1cm)
+#quader(3, 2, 2, labels: none, diagonals: ("face", "space"))
+```)
+
+== Netz
+
+`netz` zeichnet mit drei Maßen das Netz eines Quaders. `faces` beschriftet die Flächen.
+
+#example(```typ
+#netz(3, 2, 1, unit: 7mm, fill: green)
+#h(1cm)
+#netz(2, 2, 2, unit: 5mm, labels: none, faces: ([1], [2], [3], [4], [5], [6]))
+```)
+
+Ein Array aus Zeilen setzt gleiche Quadrate, zum Beispiel für die Frage, ob ein Würfelnetz vorliegt: `1` ist ein Quadrat, `0` bleibt frei, Inhalt steht im Quadrat.
+
+#example(```typ
+#netz(((0, 1, 0, 0), (1, [A], 1, 1), (0, 1, 0, 0)), unit: 7mm)
+#h(1cm)
+#netz(((1, 1, 0, 0), (0, 1, 1, 0), (0, 0, 1, 1)), unit: 7mm)
+```)
+
+== Pyramide
+
+`pyramide` nimmt Grundkante und Höhe, bei rechteckiger Grundfläche beide Grundkanten und die Höhe. Eingezeichnet wird, was in `labels` steht: die Höhe `h`, die Seitenhöhe `hs`, die halbe Diagonale `d` und die Seitenkante `s`.
+
+#example(```typ
+#pyramide(3, 3)
+#h(1cm)
+#pyramide(3, 3.2, labels: (a: [3 cm], h: auto, hs: $h_s$, s: $s$), fill: yellow)
+#h(1cm)
+#pyramide(3.5, 2, 3, labels: (a: auto, b: auto, h: auto, d: $e/2$), corners: true)
+```)
+
 = Kreisdiagramm
 
 `kreisdiagramm` setzt ein Kreisdiagramm aus Paaren `(Beschriftung, Wert)`.
@@ -355,6 +561,114 @@ Die Koeffizienten heißen der Reihe nach $a$, $b$, $c$, …; bei mehr als fünf 
 - `legend-position` -- `"right"` (Vorgabe), `"left"`, `"top"`, `"bottom"`
 - `accents` -- Farben der Segmente der Reihe nach
 - `width` -- Durchmesser des Kreises
+
+= Säulendiagramm
+
+`saeulendiagramm` setzt Säulen aus Paaren `(Beschriftung, Wert)`. Gezeichnet wird mit dem Paket `lilaq`; die Schrittweite der Werteachse wählt das Paket, `step` legt sie fest.
+
+#example(```typ
+#saeulendiagramm(
+  (("Hund", 10), ("Katze", 7), ("Fisch", none), ("Pferd", 3)),
+  title: [Haustiere der 5b],
+  labels: (none, [Anzahl]),
+  step: (2, 1),
+  labeled: true,
+)
+```)
+
+Ein Wert `none` lässt den Platz frei, damit die Säule eingezeichnet werden kann. `labeled: true` schreibt den Wert über jede Säule, `step: (2, 1)` zeichnet zwischen den Hauptlinien feine Linien.
+
+Mehrere Werte je Eintrag stehen nebeneinander, `legend` nennt ihre Namen. Mit `column-width: 100%` berühren sich die Säulen.
+
+#example(```typ
+#saeulendiagramm(
+  (("Mo", (3, 5)), ("Di", (4, 1.5)), ("Mi", (2, 6))),
+  legend: ([Klasse 5a], [Klasse 5b]),
+  width: 6cm,
+  height: 4cm,
+)
+```)
+
+= Baumdiagramm
+
+`baumdiagramm` macht aus einer Liste einen Baum. Jede Zeile nennt nach `/` die Wahrscheinlichkeit am Ast und nach dem Doppelpunkt den Knoten; was weiter eingerückt ist, hängt daran. Gezeichnet wird mit dem Paket `tdtr`.
+
+#example(```typ
+#baumdiagramm(path: ("G", "R"), levels: ([1. Zug], [2. Zug]))[
+  / $1/4$: G
+    / $1/3$: G
+    / $2/3$: R
+  / $3/4$: R
+    / $1/2$: G
+    / $1/2$: R
+]
+```)
+
+`path` hebt einen Weg hervor: die Knoten der Reihe nach oder ihre Nummern von links. Ein Array aus Wegen hebt mehrere hervor. `levels` beschriftet die Stufen.
+
+Ein Baum mit Anzahlen bekommt eine Wurzel mit `-`; `framed: true` setzt Kästen. Ein Ast ohne Beschriftung hat vor dem Doppelpunkt nichts stehen.
+
+#example(```typ
+#baumdiagramm(framed: true)[
+  - 160
+    / $1/4$: 40
+      / : 10
+      / : 30
+    / $3/4$: 120
+      / : 60
+      / : 60
+]
+#h(1cm)
+#baumdiagramm(direction: "right")[
+  / $1/6$: 6
+    / $1/6$: 6
+    / $5/6$: keine 6
+  / $5/6$: keine 6
+    / $1/6$: 6
+    / $5/6$: keine 6
+]
+```)
+
+Lücken zum Ausfüllen sind Kästchen am Ast oder im Knoten. Was in `lsg` aus `arbeitsblatt` steht, erscheint nur in der Lösung:
+
+#show-code(```typ
+#let feld(wert) = box(
+  width: 7mm, height: 9mm, stroke: 0.5pt + gray,
+  align(center + horizon, lsg(wert)),
+)
+
+#baumdiagramm[
+  / $1/4$: G
+    / #feld($1/3$): G
+    / #feld($2/3$): R
+]
+```)
+
+Das ganze Blatt dazu liegt in `examples/arbeitsblatt.typ`.
+
+= Vierfeldertafel
+
+`vierfeldertafel` rechnet aus vier Zahlen die Summen selbst.
+
+#example(```typ
+#vierfeldertafel(
+  (12, 8),
+  (18, 62),
+  row-labels: ([krank], [gesund]),
+  column-labels: ([Test +], [Test −]),
+  selected: ((1, 1),),
+)
+```)
+
+Zum Ausfüllen bleiben Felder mit `none` leer; bekannte Summen stehen als dritter Eintrag der Zeile und als dritte Zeile. Passt eine angegebene Summe nicht zu den Feldern, meldet das Paket den Unterschied.
+
+#example(```typ
+#vierfeldertafel((0.12, none, 0.2), (none, none, none), (0.3, none, 1))
+```)
+
+- `total`: Name der Summen, Vorgabe `[gesamt]`; `none` lässt sie weg
+- `selected`: hinterlegte Felder als `(Zeile, Spalte)`
+- `column-width`, `height`: Größe der Felder
 
 = GeoGebra
 
@@ -392,6 +706,8 @@ mathematik.graphen: `samples` heißt jetzt `sample-count`
 mathematik.graphen: `width` erwartet eine Länge oder `auto`, bekam `8` (int) – zum Beispiel `8cm`
 mathematik.graphen: `marks: (1, 2)` ist ein nacktes Zahlenpaar – `marks: ((at: (1, 2)),)` schreiben
 mathematik.steckbrief: `notation: "frac"` heißt jetzt `"fraction"`
+mathematik.dreieck: aus den Seiten 1, 2, 5 entsteht kein Dreieck – zwei Seiten sind zusammen immer länger als die dritte
+mathematik.vierfeldertafel: Zeile 1: 12 + 8 ergibt 20, angegeben ist 21
 ```)
 
 = Umstieg auf 0.5.0 <umstieg>
@@ -479,18 +795,18 @@ Mit 0.5.0 haben alle Pakete einheitliche Namen: Die Bausteine bleiben deutsch, a
 
 Der Palettenindex entfällt. Die Farben der Palette sind der Reihe nach `rgb("#1F77B4")`, `rgb("#D62728")`, `rgb("#2CA02C")`, `rgb("#FF7F0E")`, `rgb("#9467BD")`, `rgb("#8C564B")`, `rgb("#E377C2")`, `rgb("#7F7F7F")`, `rgb("#BCBD22")`, `rgb("#17BECF")`.
 
-Die Lage der Beschriftung eines Punkts hieß `anchor` und nannte den Anker des Textes; `position` nennt jetzt, wo der Text vom Punkt aus steht. Dasselbe Bild ergibt:
+Die Lage der Beschriftung eines Punkts hieß `anchor`; `position` nennt jetzt, wo der Text vom Punkt aus steht. Ohne Angabe stand er bisher rechts unter dem Punkt, jetzt rechts darüber. Dasselbe Bild ergibt:
 
 #table(
   columns: (1fr, 1fr),
   stroke: 0.5pt + luma(180),
   table.header([*bisher `anchor:`*], [*jetzt `position:`*]),
-  [`"south-west"` (Vorgabe), `"br"`, `"bottom-right"`], [`"top-right"` (Vorgabe)],
-  [`"south-east"`, `"bl"`, `"bottom-left"`], [`"top-left"`],
-  [`"north-west"`, `"tr"`, `"top-right"`], [`"bottom-right"`],
-  [`"north-east"`, `"tl"`, `"top-left"`], [`"bottom-left"`],
-  [`"south"`, `"b"`, `"bottom"`], [`"top"`],
-  [`"north"`, `"t"`, `"top"`], [`"bottom"`],
+  [`"south-west"` (Vorgabe), `"br"`, `"bottom-right"`], [`"bottom-right"`],
+  [`"south-east"`, `"bl"`, `"bottom-left"`], [`"bottom-left"`],
+  [`"north-west"`, `"tr"`, `"top-right"`], [`"top-right"` (Vorgabe)],
+  [`"north-east"`, `"tl"`, `"top-left"`], [`"top-left"`],
+  [`"south"`, `"b"`, `"bottom"`], [`"bottom"`],
+  [`"north"`, `"t"`, `"top"`], [`"top"`],
   [`"west"`, `"r"`, `"right"`], [`"right"`],
   [`"east"`, `"l"`, `"left"`], [`"left"`],
 )
@@ -564,8 +880,23 @@ Die Lage der Beschriftung eines Punkts hieß `anchor` und nannte den Anker des T
 == Steckbrief
 #show-module(read("../src/polynomial.typ"), name: "polynomial", scope: scope)
 
+== Umformungen
+#show-module(read("../src/algebra.typ"), name: "algebra", scope: scope)
+
+== Zahlenstrahl
+#show-module(read("../src/number-line.typ"), name: "number-line", scope: scope)
+
+== Dreiecke und Winkel
+#show-module(read("../src/geometry.typ"), name: "geometry", scope: scope)
+
+== Körper und Netze
+#show-module(read("../src/solids.typ"), name: "solids", scope: scope)
+
 == Kreisdiagramm
 #show-module(read("../src/charts.typ"), name: "charts", scope: scope)
+
+== Säulendiagramm, Baumdiagramm und Vierfeldertafel
+#show-module(read("../src/statistics.typ"), name: "statistics", scope: scope)
 
 == GeoGebra
 #show-module(read("../src/geogebra.typ"), name: "geogebra", scope: scope)

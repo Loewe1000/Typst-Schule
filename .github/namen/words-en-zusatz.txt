@@ -131,3 +131,19 @@ copy
 striped
 choices
 fixes
+# mathematik 0.5.0, Geometrie, Zahlenstrahl, Diagramme (Dezember 2026)
+avoid
+graded
+graphs
+altitudes
+angle
+angles
+sides
+arrows
+numbers
+diagonals
+hidden
+faces
+framed
+levels
+corner
