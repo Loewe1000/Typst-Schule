@@ -13,7 +13,7 @@
 #import "internal.typ": (
   bundle-parameter-names, check-worksheet-options, count-pagebreaks, default-header, fail, meta-label, meta-record,
   next-paper, package-name, paper-sizes, preview-all-requested, resolve-margin, resolve-theme, resolve-variants,
-  scope-end-label, scope-start-label, scope-state, single-parameter-names, started-state, two-up-end-label, two-up-top-label,
+  layout-fixes-state, scope-end-label, scope-start-label, scope-state, single-parameter-names, started-state, two-up-end-label, two-up-top-label,
   variant-path, variant-presets, variant-scope, worksheet-parameters, worksheet-removed, worksheet-renames,
 )
 
@@ -203,7 +203,15 @@
         theme-header(title: theme-title, class: theme-class, copyright-url: copyright-url, font-size: title-font-size)
       }
     } else if custom-header == none {
-      default-header(title: title, class: class, copyright-url: copyright-url, font-size: title-font-size)
+      // Der Kopf erbt sonst Schriftgröße und Abstände vom ersten Element der
+      // Seite: Beginnt sie mit kleiner Schrift, rückt die Kopflinie nach unten.
+      // Behoben nur mit `layout-fixes: true`, weil sich sonst fertige Blätter ändern.
+      let head = default-header(title: title, class: class, copyright-url: copyright-url, font-size: title-font-size)
+      if options.layout-fixes {
+        set text(size: font-size)
+        set par(leading: 0.65em, spacing: 1.2em)
+        head
+      } else { head }
     } else {
       custom-header
     }
@@ -320,6 +328,8 @@
     )
 
     started-state.update(true)
+    // Immer setzen: In der Vorschau aller Fassungen gälte sonst der Wert der vorigen.
+    layout-fixes-state.update(options.layout-fixes)
     aufgaben.internal.print-state.update(_ => print)
 
     // Metadaten für `typst query '<ab-meta>' --field value`. Immer
@@ -636,6 +646,7 @@
 /// - duplex (bool): wechselnde Ränder für beidseitigen Druck (wirkt mit `print: true`)
 /// - two-up (bool): jede Seite zweimal auf einen Bogen der nächsten Größe (Kopiervorlage zum Zerschneiden); verlangt `print: true`
 /// - page-settings (dictionary): weitere Argumente für `set page`, zum Beispiel `margin`, `columns`, `header-ascent`
+/// - layout-fixes (bool): `true` = zwei Korrekturen am Satz, die fertige Blätter sichtbar verändern würden: In der reinen Lösungsfassung steht ein Kasten zwischen zwei Aufgaben hinter der Lösung der Aufgabe davor, und die Kopfzeile bleibt an ihrer Stelle, wenn das Blatt mit kleiner Schrift beginnt
 /// - theme (auto, str, dictionary, function): Gestaltung: `auto` = klassisch, ein Name aus `themes` (`"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"`, `"siegel"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`
 /// - accent (auto, color): Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel
 /// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `"Source Sans 3"`
@@ -679,6 +690,7 @@
   duplex: true,
   two-up: false,
   page-settings: (:),
+  layout-fixes: false,
   theme: auto,
   accent: auto,
   font: auto,
@@ -723,6 +735,7 @@
     duplex: duplex,
     two-up: two-up,
     page-settings: page-settings,
+    layout-fixes: layout-fixes,
     theme: theme,
     accent: accent,
     font: font,
@@ -795,6 +808,7 @@
 /// - duplex (bool): wechselnde Ränder für beidseitigen Druck (wirkt mit `print: true`)
 /// - two-up (bool): jede Seite zweimal auf einen Bogen der nächsten Größe (Kopiervorlage zum Zerschneiden); verlangt `print: true`
 /// - page-settings (dictionary): weitere Argumente für `set page`, zum Beispiel `margin`, `columns`, `header-ascent`
+/// - layout-fixes (bool): `true` = zwei Korrekturen am Satz, die fertige Blätter sichtbar verändern würden: In der reinen Lösungsfassung steht ein Kasten zwischen zwei Aufgaben hinter der Lösung der Aufgabe davor, und die Kopfzeile bleibt an ihrer Stelle, wenn das Blatt mit kleiner Schrift beginnt
 /// - theme (auto, str, dictionary, function): Gestaltung: `auto` = klassisch, ein Name aus `themes` (`"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"`, `"siegel"`), ein Theme-Dictionary oder eine Funktion `(accent: auto, class: none) => dictionary`
 /// - accent (auto, color): Akzentfarbe eines Themes; `auto` = Fachfarbe aus dem Klassenkürzel
 /// - font (auto, str, array): Textschrift; `auto` = Schrift des Themes, sonst `"Source Sans 3"`
@@ -816,7 +830,7 @@
 /// - variants (auto, array): Fassungen im Bündel-Export; `auto` = `("digital", "solutions")`. Vordefiniert: `"print"`, `"digital"`, `"solutions"`, `"two-up"`; eigene Namen brauchen einen Eintrag in `variant-overrides`
 /// - variant-overrides (dictionary): Name einer Fassung → Dictionary abweichender Kopfparameter; der Schlüssel `path` ersetzt den Ausgabepfad
 /// - preview-variant (auto, str, none): Fassungen in der Vorschau: `auto` = alle, wenn der Editor `--input vorschau=alle` setzt, `"all"` = immer alle, ein Name = genau diese Fassung, `none` = nie
-/// - filename (str, none): Vorsatz der Ausgabedateien im Bündel (`"brueche"` → `brueche-digital.pdf`)
+/// - filename (str, none): Name der Ausgabedateien im Bündel: ein Vorsatz (`"brueche"` → `brueche-digital.pdf`) oder ein Muster mit `{}` für die Fassung (`"Brüche ({})"` → `Brüche (Druck).pdf`, `Brüche (Digital).pdf`, `Brüche (Lösung).pdf`)
 /// - subject (str, none): Fach für die Materialbibliothek, zum Beispiel `"physik"`
 /// - topic (str, none): Thema als Pfad in der Materialbibliothek, zum Beispiel `"physik/energie"`
 /// - years (array): Jahrgänge, in denen das Blatt eingesetzt wird, zum Beispiel `(9, 11)`
@@ -841,6 +855,7 @@
   duplex: true,
   two-up: false,
   page-settings: (:),
+  layout-fixes: false,
   theme: auto,
   accent: auto,
   font: auto,
@@ -888,6 +903,7 @@
     duplex: duplex,
     two-up: two-up,
     page-settings: page-settings,
+    layout-fixes: layout-fixes,
     theme: theme,
     accent: accent,
     font: font,

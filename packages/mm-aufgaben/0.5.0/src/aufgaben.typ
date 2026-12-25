@@ -3,7 +3,7 @@
 #import "@preview/fontawesome:0.6.0": fa-user-group, fa-user-large, fa-users
 #import "internal/check.typ": check-named, check-not-empty, check-positional, check-type, check-value, fail
 #import "internal.typ": (
-  check-options, expectation-rows, final-records, fixed-flex-area, in-solution-state, in-subtask-state, in-task-state,
+  check-options, expectation-rows, final-records, fixed-flex-area, in-solution-state, in-subtask-state, in-task-state, pending-label,
   is-flex-area, keep-together, material-count-before-state, material-figure-kind, material-number-state,
   material-task-number-state, merge-options, option-names, option-removed, option-renames, options-state,
   points-display, points-text, print-state, record-points, records-state, reset-label, right-text-edge,
@@ -289,6 +289,10 @@
       )
     }
     context {
+      // Steht in einer Lösung ein Kasten aus arbeitsblatt, darf er die Lösungen
+      // nicht noch einmal ausgeben. Ein Zustand kann das nicht verhindern: Für
+      // eben erst entstandene Stellen kennt ihn Typst noch nicht.
+      show pending-label: none
       let records = records-state.get()
       for index in range(shown-task-count-state.get(), records.len()) {
         task-solution-inline(records.at(index))
@@ -943,8 +947,7 @@
             size: if large { 1.4em } else { 1.2em },
             [
               #if symbols.len() > 0 { symbols.join() }
-              #if number { "Aufgabe " + str(task-counter.get().first()) }
-              #if number and title != none [ $-$ ]
+              #if number { "Aufgabe " + str(task-counter.get().first()) + if title != none { ":" } else { "" } }
               #if title != none [#title]
               #h(1fr)
               #if with-points {

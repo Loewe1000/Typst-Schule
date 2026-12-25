@@ -68,7 +68,7 @@
 ///
 /// - layout (dictionary): Ergebnis von `resolve-layout`
 /// -> dictionary
-#let resolve-style(layout) = (
+#let resolve-style(layout, label-size: auto) = (
   grid-stroke: (
     paint: black.lighten(50%),
     thickness: clamp-length(layout.vertical-step * 0.08, min: 0.35pt, max: 0.5pt),
@@ -81,7 +81,7 @@
     paint: black,
     thickness: clamp-length(layout.vertical-step * 0.35, min: 1pt, max: 2pt),
   ),
-  label-size: clamp-length(layout.vertical-step * 0.95, min: 9pt, max: 16pt),
+  label-size: if label-size == auto { clamp-length(layout.vertical-step * 0.95, min: 9pt, max: 16pt) } else { label-size },
 )
 
 /// Liefert die waagerechten Koordinaten einer Spalte.
@@ -155,8 +155,8 @@
   draw.content(
     (geometry.center-x, layout.label-y),
     [
-      #set text(size: style.label-size, weight: "bold")
-      #box(width: layout.label-width, align(center)[#normalized-label])
+      #set text(size: style.label-size, weight: "bold", bottom-edge: "descender")
+      #box(width: calc.max(layout.label-width, layout.column-span - 2pt), align(center)[#normalized-label])
     ],
     anchor: "south",
   )
@@ -170,9 +170,21 @@
 /// - label (content, str, none): Beschriftung
 /// - labeled (bool): Beschriftung setzen
 /// -> array
-#let energy-column(layout, style, column-index, label, labeled: true) = {
+#let energy-column(layout, style, column-index, label, labeled: true, value: none, max: 10, fill: none) = {
   let geometry = column-geometry(layout, column-index)
+  if value != none and value > 0 {
+    import "@preview/cetz:0.5.2": draw
+    let f = if fill == none { luma(200) } else { fill }
+    let h = layout.height * calc.min(value / max, 1)
+    draw.rect((geometry.x-start, 0pt), (geometry.x-end, h), fill: f.lighten(15%), stroke: none)
+  }
   column-grid(layout, style, geometry)
+  if value != none and value > 0 {
+    import "@preview/cetz:0.5.2": draw
+    let f = if fill == none { luma(200) } else { fill }
+    let h = layout.height * calc.min(value / max, 1)
+    draw.line((geometry.x-start, h), (geometry.x-end, h), stroke: 1.2pt + f.darken(35%))
+  }
   column-frame(layout, style, geometry)
   column-label-line(layout, style, geometry)
 

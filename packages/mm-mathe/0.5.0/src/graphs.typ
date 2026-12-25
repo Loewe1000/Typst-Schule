@@ -5,6 +5,7 @@
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
 #import "daten.typ": prefix-factor
 #import "internal/check.typ": fail, check-named, check-value, check-type, show-value
+#import "tick-numbers.typ": major-ticks, number-ground, points-near-axes, place-numbers
 
 // Zehn gut unterscheidbare Farben; Graphen, Flächen und Messreihen nehmen sie
 // der Reihe nach.
@@ -37,40 +38,40 @@
 #let corners = ("top-left", "top-right", "bottom-left", "bottom-right")
 #let old-corners = (tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right")
 
-// Lage einer Punktbeschriftung → CeTZ-Anker des Textes.
-#let mark-anchors = (
-  "top-right": "south-west",
-  "top-left": "south-east",
-  "bottom-right": "north-west",
-  "bottom-left": "north-east",
-  "top": "south",
-  "bottom": "north",
-  "right": "west",
-  "left": "east",
+// Lage einer Punktbeschriftung → Richtung vom Punkt aus: (rechts, unten).
+#let mark-directions = (
+  "top-right": (1, -1),
+  "top-left": (-1, -1),
+  "bottom-right": (1, 1),
+  "bottom-left": (-1, 1),
+  "top": (0, -1),
+  "bottom": (0, 1),
+  "right": (1, 0),
+  "left": (-1, 0),
 )
 
 // Alter Schlüssel `anchor` in `marks`: alter Wert → neue Lage mit demselben Bild.
 #let old-anchors = (
-  "south-west": "top-right",
-  "south-east": "top-left",
-  "north-west": "bottom-right",
-  "north-east": "bottom-left",
-  "south": "top",
-  "north": "bottom",
+  "south-west": "bottom-right",
+  "south-east": "bottom-left",
+  "north-west": "top-right",
+  "north-east": "top-left",
+  "south": "bottom",
+  "north": "top",
   "west": "right",
   "east": "left",
-  "tl": "bottom-left",
-  "top-left": "bottom-left",
-  "tr": "bottom-right",
-  "top-right": "bottom-right",
-  "bl": "top-left",
-  "bottom-left": "top-left",
-  "br": "top-right",
-  "bottom-right": "top-right",
-  "t": "bottom",
-  "top": "bottom",
-  "b": "top",
-  "bottom": "top",
+  "tl": "top-left",
+  "top-left": "top-left",
+  "tr": "top-right",
+  "top-right": "top-right",
+  "bl": "bottom-left",
+  "bottom-left": "bottom-left",
+  "br": "bottom-right",
+  "bottom-right": "bottom-right",
+  "t": "top",
+  "top": "top",
+  "b": "bottom",
+  "bottom": "bottom",
   "l": "left",
   "left": "left",
   "r": "right",
@@ -499,7 +500,21 @@
   (domain: domain, lower: lower, upper: upper, fill: fill)
 }
 
-// Ein Eintrag in `marks` → (at, body, anchor, distance, symbol, stroke, fill).
+// Beschriftung eines Punkts, vom Punkt aus in echten Längen verschoben. In
+// `plot.annotate` rechnet cetz-plot Textmaße in Einheiten der Achsen und ohne
+// die nach oben zeigende y-Achse; ein CeTZ-Anker säße deshalb falsch.
+#let mark-label(mark) = box(width: 0mm, height: 0mm, context {
+  let extent = measure(mark.body)
+  let (x, y) = mark.direction
+  place(
+    top + left,
+    dx: x * mark.distance + (x - 1) / 2 * extent.width,
+    dy: y * mark.distance + (y - 1) / 2 * extent.height,
+    box(width: extent.width, mark.body),
+  )
+})
+
+// Ein Eintrag in `marks` → (at, body, direction, distance, symbol, stroke, fill).
 #let resolve-mark(definition) = {
   if type(definition) == array {
     if is-pair(definition) {
@@ -533,7 +548,7 @@
       "`anchor: "
         + show-value(old)
         + "` gibt es nicht mehr – die Lage der Beschriftung steht in `position`: "
-        + mark-anchors.keys().map(key => "`\"" + key + "\"`").join(", "),
+        + mark-directions.keys().map(key => "`\"" + key + "\"`").join(", "),
     )
   }
   if "position" in definition and type(definition.position) == array {
@@ -554,7 +569,7 @@
     stop("`at: " + show-value(definition.at("at")) + "` ist kein Punkt – zwei Zahlen schreiben: `at: (1, 2)`")
   }
   let position = definition.at("position", default: "top-right")
-  check-value("mm-mathe", "graphen", "position", position, mark-anchors.keys())
+  check-value("mm-mathe", "graphen", "position", position, mark-directions.keys())
   let distance = definition.at("distance", default: 2mm)
   check-type("mm-mathe", "graphen", "distance", distance, length)
   let symbol = definition.at("symbol", default: "x")
@@ -571,7 +586,7 @@
   (
     at: definition.at("at"),
     body: definition.at("body", default: none),
-    anchor: mark-anchors.at(position),
+    direction: mark-directions.at(position),
     distance: distance,
     symbol: symbol,
     stroke: mark-stroke,
@@ -681,6 +696,8 @@
 /// - step (auto, int, float, array, dictionary, none): Schrittweite der Teilstriche für beide Achsen oder je Achse als `(x: …, y: …)`; ein Array ist `(Hauptschritt, Nebenschritt)`, `none` = keine Teilstriche, `auto` = 1, mit `datasets` wählt das Paket
 /// - labels (auto, array): Achsenbeschriftungen `(x-Achse, y-Achse)`; ein Eintrag ist Inhalt, Text, `none` oder `auto` ($x$ und $y$, mit `datasets` deren Name und Einheit)
 /// - grid-lines (none, str, dictionary): Gitterlinien für beide Achsen oder je Achse als `(x: …, y: …)`: `"all"`, `"major"`, `"minor"` oder `none`
+/// - graded-grid (bool): Gitter in zwei Stärken: Linien der Hauptschritte kräftiger, die der Nebenschritte feiner
+/// - avoid-graphs (bool): Achsenzahlen weichen aus, wo ein Graph, ein Punkt oder eine andere Zahl liegt, und stehen auf weißem Grund
 /// - stroke (length, color, stroke, dictionary): Strich aller Graphen; nennt er keine Farbe, bekommt jeder Graph seine Palettenfarbe
 /// - sample-count (int): Stützstellen je Graph und Fläche; mehr ergibt glattere Kurven
 /// - areas (array): Flächen als Array aus Dictionaries mit `term` (Fläche zwischen Graph und x-Achse) oder `between` (zwei Terme), dazu `domain` (`(von, bis)`, `auto` = der in `domain` angegebene x-Bereich, sonst `(-5, 5)`, oder `"intersections"` = zwischen den äußersten Schnittstellen) und `fill`
@@ -696,6 +713,8 @@
   step: auto,
   labels: auto,
   grid-lines: "all",
+  graded-grid: false,
+  avoid-graphs: false,
   stroke: 1.5pt,
   sample-count: 200,
   areas: (),
@@ -726,6 +745,8 @@
       "step",
       "labels",
       "grid-lines",
+      "graded-grid",
+      "avoid-graphs",
       "stroke",
       "sample-count",
       "areas",
@@ -790,6 +811,8 @@
   for (axis, value) in grids {
     check-value("mm-mathe", "graphen", "grid-lines." + axis, value, grid-values, renamed: grid-renamed)
   }
+  check-type("mm-mathe", "graphen", "graded-grid", graded-grid, bool)
+  check-type("mm-mathe", "graphen", "avoid-graphs", avoid-graphs, bool)
   check-type("mm-mathe", "graphen", "stroke", stroke, (length, color, std.stroke, dictionary), example: "1.5pt")
   check-type("mm-mathe", "graphen", "sample-count", sample-count, int)
   if is-term(areas) or (type(areas) == array and areas.len() == 2 and areas.all(is-term)) {
@@ -919,6 +942,14 @@
   let plot-height = if height == auto { calc.abs(ranges.y.at(1) - ranges.y.at(0)) } else { height / 1cm }
 
   // 5. Graphen, Flächen, Punkte
+  let to-canvas(x, y) = (
+    (x - ranges.x.at(0)) / (ranges.x.at(1) - ranges.x.at(0)) * plot-width,
+    (y - ranges.y.at(0)) / (ranges.y.at(1) - ranges.y.at(0)) * plot-height,
+  )
+  let to-data(x, y) = (
+    ranges.x.at(0) + x / plot-width * (ranges.x.at(1) - ranges.x.at(0)),
+    ranges.y.at(0) + y / plot-height * (ranges.y.at(1) - ranges.y.at(0)),
+  )
   let base-stroke = stroke-fields(stroke)
   let graphs = args.pos().enumerate().map(((index, definition)) => resolve-graph(definition, index, base-stroke))
   // Flächen richten sich wie in 0.0.2 nach dem angegebenen x-Bereich, nicht
@@ -929,22 +960,23 @@
     .map(((index, definition)) => resolve-area(definition, index, area-range, sample-count))
   let resolved-marks = marks.map(resolve-mark)
 
-  canvas(length: 1cm, {
+  let grid-stroke = (paint: rgb("#AAAAAA").lighten(10%), dash: "solid", thickness: 0.5pt)
+  let major-stroke = if graded-grid { (paint: luma(150), dash: "solid", thickness: 0.7pt) } else { grid-stroke }
+  let minor-stroke = if graded-grid { (paint: luma(205), dash: "solid", thickness: 0.4pt) } else { grid-stroke }
+
+  // `placed`: ausweichende Achsenzahlen aus `place-numbers`; bei `none` setzt
+  // cetz-plot die Zahlen selbst.
+  let picture(placed) = canvas(length: 1cm, {
     draw.set-style(
       axes: (
         tick: (offset: -50%, minor-offset: -25%, minor-length: 100%),
-        grid: (
-          stroke: (paint: rgb("#AAAAAA").lighten(10%), dash: "solid", thickness: 0.5pt),
-          fill: none,
-        ),
-        minor-grid: (
-          stroke: (paint: rgb("#AAAAAA").lighten(10%), dash: "solid", thickness: 0.5pt),
-          fill: none,
-        ),
+        grid: (stroke: major-stroke, fill: none),
+        minor-grid: (stroke: minor-stroke, fill: none),
         mark: (end: "straight"),
         x: (label: (anchor: "south-east", offset: -0.2)),
         y: (label: (anchor: "north-west", offset: -0.2)),
         overshoot: 8pt,
+        ..if placed != none { (shared-zero: []) },
       ),
     )
     plot.plot(
@@ -965,12 +997,14 @@
       x-max: ranges.x.at(1),
       y-min: ranges.y.at(0),
       y-max: ranges.y.at(1),
+      ..if placed != none { (x-format: none, y-format: none) },
       {
         plot.add(
           style: (stroke: none),
           domain: (0, 5),
           x => x,
         )
+        if placed != none { number-ground(placed.numbers, to-data) }
         for area in resolved-areas {
           plot.add-fill-between(
             domain: area.domain,
@@ -1051,12 +1085,61 @@
                 fill: mark.fill,
               )
               if mark.body != none {
-                draw.content(mark.at("at"), anchor: mark.anchor, padding: mark.distance, mark.body)
+                draw.content(mark.at("at"), padding: 0mm, mark-label(mark))
               }
             }
           })
         }
       },
     )
+    if placed != none {
+      for number in placed.numbers {
+        draw.content(number.box.slice(0, 2), padding: 0mm, text(size: placed.size, number.body))
+      }
+    }
   })
+
+  // Kein `return`: Es verwürfe die `show`-Regel für das Dezimalkomma.
+  if not avoid-graphs { picture(none) } else { context {
+    let size = (plot-width, plot-height)
+    let origin = to-canvas(calc.clamp(0, ..ranges.x.sorted()), calc.clamp(0, ..ranges.y.sorted()))
+    let crossing = ranges.x.sorted().at(0) <= 0 and ranges.x.sorted().at(1) >= 0 and ranges.y.sorted().at(0) <= 0 and ranges.y.sorted().at(1) >= 0
+    let segments = graphs
+      .map(graph => {
+        let graph-domain = if graph.domain != auto { graph.domain } else { ranges.x }
+        pole-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))).map(segment => (
+          graph.term,
+          segment,
+          sample-count,
+        ))
+      })
+      .join(())
+    // Kästen, die frei bleiben: Messpunkte, Punkte samt Beschriftung, Achsennamen
+    let boxes = point-sets
+      .map(entry => entry.points.map(((x, y)) => (..to-canvas(x, y), 0.2, 0.2)))
+      .join(())
+    if boxes == none { boxes = () }
+    for mark in resolved-marks {
+      let (x, y) = to-canvas(..mark.at("at"))
+      boxes.push((x, y, 0.2, 0.2))
+      if mark.body != none {
+        let extent = measure(mark.body)
+        let (w, h, d) = (extent.width / 1cm, extent.height / 1cm, mark.distance.to-absolute() / 1cm)
+        boxes.push((x + mark.direction.at(0) * (d + w / 2), y - mark.direction.at(1) * (d + h / 2), w, h))
+      }
+    }
+    let y-name = measure(axis-labels.y)
+    boxes.push((origin.at(0) + 0.2 + y-name.width / 2cm, plot-height + 0.3 - y-name.height / 2cm, y-name.width / 1cm, y-name.height / 1cm))
+    picture(place-numbers(
+      size,
+      origin,
+      crossing,
+      major-ticks(ranges.x, ticks.x, plot-width, crossing),
+      major-ticks(ranges.y, ticks.y, plot-height, crossing),
+      value => $#calc.round(value, digits: 6)$,
+      points-near-axes(if segments == none { () } else { segments }, to-canvas, size, origin),
+      boxes,
+      text.size,
+    ))
+  } }
 }

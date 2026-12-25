@@ -1,8 +1,8 @@
 // Kurzschreibweise `shortcodes: "all"` mit Material (Messwerttabelle) und flexibler
 // Fläche: die Überschrift wird schon im ersten Durchlauf zur Aufgabe
 // (Wert aus dem Vorlagenaufruf), `set-options(shortcodes: …)` wirkt danach.
-// erwartet: Aufgabe 1 − Kurzschreibweise
-// erwartet: Aufgabe 2 − Steigung 3 BE
+// erwartet: Aufgabe 1: Kurzschreibweise
+// erwartet: Aufgabe 2: Steigung 3 BE
 // erwartet: M2-A
 // erwartet: Später
 // nicht: Aufgabe 3

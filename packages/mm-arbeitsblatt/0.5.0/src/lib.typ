@@ -7,7 +7,7 @@
 // ── Eigenes ──────────────────────────────────────────────────────────────────
 #import "worksheet.typ": arbeitsblatt, arbeitsblatt-einzeln
 #import "helpers.typ": (
-  ankreuztabelle, canvas, conditional-pagebreak, icon-link, lsg, luecke, minipage, num, qr-box, qr-code, qty, tabelle, unit,
+  ankreuzfeld, ankreuztabelle, canvas, conditional-pagebreak, icon-link, lsg, luecke, minipage, num, qr-box, qr-code, qty, tabelle, unit,
   workspace,
 )
 #import "callouts.typ": (

@@ -24,6 +24,12 @@ Die Beschriftungen stehen in einem Array und können Text, Formeln oder Inhalt s
   labeled: false,  // true: Beschriftungen zeigen, false: weglassen
   height: 5cm,     // Höhe des Rasters (immer 10 Zeilen)
   gutter: 6pt,     // Abstand zwischen den Spalten
+  values: (4, 7, 3),          // optional: Säulen bis value/max füllen
+  max: 10,                    // Wert der vollen Säule
+  fills: (blue, red, green),  // optional: Farbe je Spalte oder eine für alle
+  label-size: 10pt,           // optional: Schriftgröße der Beschriftung
+  label-gap: 2pt,             // optional: Abstand Raster–Beschriftung
+  line-width: 80%,            // optional: Länge der Schreiblinie
 )
 ```
 
