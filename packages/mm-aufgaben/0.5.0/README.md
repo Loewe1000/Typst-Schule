@@ -23,6 +23,22 @@ Mit diesem Paket setzt du Aufgaben für Arbeitsblätter und Klassenarbeiten in T
 
 `aufgabe` setzt die nummerierte Überschrift, `method: "pair"` zeigt das Symbol für Partnerarbeit. Mit `loesung` hinterlegst du die Lösung, mit `erwartung(1)[…]` einen Bewertungspunkt samt Beschreibung. Wer die Lösungen nicht sehen soll, lässt `solutions: "in-place"` einfach weg.
 
+„BE“ steht für Bewertungseinheit, die an vielen Schulen übliche Bezeichnung für Punkte. Wenn du „P“ oder „Punkte“ möchtest, stellst du es mit `points-format` um:
+
+```typ
+#import "@preview/mm-aufgaben:0.5.0": *
+
+#set-options(
+  points: "all",
+  points-format: (task: p => [*#p Punkte*], subtask: p => [*[#p P]*]),
+)
+
+#aufgabe(title: [Bruchrechnung])[
+  Berechne $3/4 + 1/2$.
+  #teilaufgabe[Addiere die Brüche. #erwartung(2)[Ergebnis $5/4$]]
+]
+```
+
 ## Punktetabelle und Erwartungshorizont
 
 Aus den Erwartungen entstehen mit zwei Befehlen die Tabelle zum Eintragen der erreichten Punkte und der Erwartungshorizont für die Korrektur.
