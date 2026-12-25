@@ -51,7 +51,7 @@
 //         -> "2 Positionsargumente, erlaubt ist höchstens 1 – <hint>"
 //
 //   stub(package, old, new)
-//       Liefert eine Funktion für einen alten Funktionsnamen (src/removed.typ).
+//       Liefert eine Funktion für einen alten Funktionsnamen.
 //       Jeder Aufruf bricht ab: "<package>.<old>: `old` heißt jetzt `new`".
 //
 // Vollständiges Beispiel für eine Funktion mit Sink (Paket `aufgaben`):
@@ -86,7 +86,7 @@
 //     body
 //   }
 //
-//   // src/removed.typ: alter Funktionsname als abbrechender Stub
+//   // alter Funktionsname als abbrechender Stub
 //   #let lücke = stub("arbeitsblatt", "lücke", "luecke")
 //
 // So brechen dann ab:

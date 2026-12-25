@@ -37,10 +37,3 @@
 
 // ── Alte Funktionsnamen: brechen mit „heißt jetzt" ab ────────────────────────
 #import "removed.typ": c_canvas, loesungsmodus, lücke, non-print-pagebreak, print-pagebreak, qrbox, tasks
-// Stubs der Schwesterpakete, deren alte Namen mm-arbeitsblatt (als arbeitsblatt) bis 0.4.0 weiterreichte.
-#import "@preview/mm-aufgaben:0.5.0": (
-  format-punkte, get-punkte-anzeige, get-punkte-position, reset-aufgaben, show-bewertung, show-erwartungen,
-  show-loesung, show-loesung-inline, show-loesungen, show-material, show-materialien, show-offene-loesungen,
-)
-#import "@preview/mm-raster:0.5.0": flex-feld, ist-flex-feld
-#import "@preview/mm-luecken:0.5.0": iaword-neu

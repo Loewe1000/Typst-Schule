@@ -30,7 +30,4 @@
   flex-area, is-flex-area, kariert, liniert, iaword, insert-a-word, reset-iaword,
   // alte Funktionsnamen: brechen mit „heißt jetzt" oder „gibt es nicht mehr" ab
   c_canvas, loesungsmodus, lücke, non-print-pagebreak, print-pagebreak, qrbox, tasks,
-  format-punkte, get-punkte-anzeige, get-punkte-position, reset-aufgaben, show-bewertung, show-erwartungen,
-  show-loesung, show-loesung-inline, show-loesungen, show-material, show-materialien, show-offene-loesungen,
-  flex-feld, ist-flex-feld, iaword-neu,
 )
