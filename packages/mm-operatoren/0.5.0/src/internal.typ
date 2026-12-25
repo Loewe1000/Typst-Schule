@@ -12,7 +12,7 @@
 #let subjects = ("Mathe", "Physik")
 
 /// Die Sprachen, in denen die Definitionen vorliegen.
-#let languages = ("de", "it")
+#let languages = ("de",)
 
 /// Label am Anfang der Operatorenliste.
 #let overview-label = label("schule-operatoren-overview")
@@ -52,7 +52,7 @@
 /// Pfad der CSV-Datei eines Fachs, relativ zu `src/`.
 ///
 /// - subject (str): Fach, `"Mathe"` oder `"Physik"`
-/// - language (str): vereinheitlichter Sprachcode, `"de"` oder `"it"`
+/// - language (str): vereinheitlichter Sprachcode, `"de"`
 /// -> str
 #let csv-path(subject, language) = {
   "../" + subject + if language == "de" { "" } else { "-" + language } + ".csv"
@@ -60,8 +60,8 @@
 
 /// Überschrift der Operatorenliste in der gewählten Sprache.
 ///
-/// - language (str): vereinheitlichter Sprachcode, `"de"` oder `"it"`
+/// - language (str): vereinheitlichter Sprachcode, `"de"`
 /// -> content
 #let overview-title(language) = {
-  if language == "it" { [Elenco degli operatori] } else { [Operatorenliste] }
+  [Operatorenliste]
 }

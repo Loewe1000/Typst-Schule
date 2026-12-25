@@ -5,7 +5,7 @@
 Markiert Operatoren im Aufgabentext (zum Beispiel „berechnen“, „skizzieren“)
 und setzt die Operatorenliste: eine alphabetisch sortierte Tabelle der im
 Dokument verwendeten Operatoren mit ihrer Definition. Das Paket bringt
-Definitionen für Mathematik und Physik mit, auf Deutsch und Italienisch. Im
+Definitionen für Mathematik und Physik mit, auf Deutsch. Im
 Text führt jeder markierte Operator als Link zu seiner Zeile in der Liste.
 
 ## Verwendung
@@ -32,21 +32,10 @@ Tabelle, normalerweise ans Ende des Dokuments:
 | Parameter | Bedeutung | Vorgabe |
 |---|---|---|
 | `subject` | Fach: `"Mathe"` oder `"Physik"` | `"Mathe"` |
-| `language` | Sprache der Definitionen: `"de"` oder `"it"` | `"de"` |
+| `language` | Sprache der Definitionen: `"de"` (weitere Sprachen folgen) | `"de"` |
 | `bold` | alle Operatoren im Fließtext fett setzen | `false` |
 
-```typ
-#import "@preview/mm-operatoren:0.5.0": operator, operatoren-liste
-
-#operator("descrivere", caption: [Descrivi]) il grafico.
-
-#operatoren-liste(subject: "Mathe", language: "it")
-```
-
-Mit `language: "it"` heißen auch die Operatoren italienisch (`"descrivere"`, `"calcolare"`).
-
-Die Definitionen liegen als CSV-Dateien im Paket (`Mathe.csv`, `Physik.csv`,
-`Mathe-it.csv`, `Physik-it.csv`); eigene Dateien aus dem Dokumentordner kann
+Die Definitionen liegen als CSV-Dateien im Paket (`Mathe.csv`, `Physik.csv`); eigene Dateien aus dem Dokumentordner kann
 das Paket nicht lesen.
 
 ## Schriften

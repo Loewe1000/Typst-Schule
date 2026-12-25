@@ -62,8 +62,8 @@
 /// Setzt die Operatorenliste: eine alphabetisch sortierte Tabelle der im
 /// Dokument mit `operator` markierten Operatoren und ihrer Definitionen.
 ///
-/// Die Definitionen bringt das Paket mit (`Mathe.csv`, `Physik.csv` und die
-/// italienischen Fassungen `Mathe-it.csv`, `Physik-it.csv` im Paketordner);
+/// Die Definitionen bringt das Paket mit (`Mathe.csv`, `Physik.csv`
+/// im Paketordner);
 /// eine eigene CSV-Datei aus dem Dokumentordner kann das Paket nicht lesen.
 /// Ein Operator, der im gewählten Fach nicht vorkommt, ist ein Fehler.
 ///
@@ -76,7 +76,7 @@
 /// ```
 ///
 /// - subject (str): Fach: `"Mathe"` oder `"Physik"`
-/// - language (str): Sprache der Definitionen und der Überschrift: `"de"` oder `"it"`
+/// - language (str): Sprache der Definitionen und der Überschrift: `"de"`
 /// - bold (bool): alle Operatoren im Fließtext fett setzen
 /// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
 /// -> content
