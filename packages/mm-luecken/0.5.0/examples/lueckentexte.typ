@@ -54,3 +54,26 @@
   Ein #iaword[Apfel] ist meist rot oder grün.
   Das #iaword[Wasser] ist transparent."
 ]
+
+= Ablenkwörter und Hinweise
+
+#insert-a-word(distractors: ([Fläche], [Kraft]))[
+  Die #iaword(hint: "first")[Dichte] ist der Quotient aus #iaword[Masse] und
+  #iaword(hint: "length")[Volumen].
+]
+
+= Schwarzweißdruck, Buchstabenkästchen, nummeriert
+
+#insert-a-word(
+  blank-style: "letters", theme: "gray", numbered: true,
+  uniform-blanks: true, bank-position: "bottom",
+)[
+  Die #iaword[Dichte] ist der Quotient aus #iaword[Masse] und #iaword[Volumen].
+]
+
+= Wortbank links, Rahmenlücken
+
+#insert-a-word(blank-style: "box", theme: "outline", bank-position: "left")[
+  Licht breitet sich #iaword[geradlinig] aus und wird an glatten Flächen
+  #iaword[reflektiert].
+]

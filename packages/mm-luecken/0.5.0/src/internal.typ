@@ -23,6 +23,22 @@
 /// laufenden Nummer; sonst mischte jede Fassung eines Bündels anders.
 #let start = state("schule/insert-a-word/start@1", 0)
 
+/// Zählt die Lücken innerhalb eines Lückentextes (für `numbered`). `iaword`
+/// zählt weiter, `insert-a-word` setzt am Blockanfang auf null.
+#let blank-no = counter("schule/insert-a-word/blank-no@1")
+
+/// Aussehen der Lücken des laufenden Blocks (`blank-style`, `theme`,
+/// `numbered`). `insert-a-word` setzt es zu Beginn des Blocks und danach
+/// zurück; `iaword` liest es. Aufbau siehe `blanks.typ` (`look-of`).
+#let look = state("schule/insert-a-word/look@1", (
+  style: "line",
+  numbered: false,
+  stroke: 0.5pt + luma(130),
+  solution: red,
+  solution-bold: false,
+  number: luma(110),
+))
+
 /// Farben der Wortkästen; je Block gemischt und reihum vergeben.
 #let palette = (
   rgb("#B3D4EC"), // Hellblau
