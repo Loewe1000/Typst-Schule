@@ -72,11 +72,19 @@
       text-of.clusters().first()
     }
 
-    // Rahmen auf der Zeile; leerer Inhalt wird unsichtbar gefüllt, damit alle
-    // Rahmen gleich hoch sitzen
-    let framed(width, stroke, radius, inset, alignment, content) = box(move(dy: 0.3em,
-      box(width: width, height: 1.3em, stroke: stroke, radius: radius, inset: inset,
-        align(alignment, if content == none { hide[x] } else { content }))))
+    // Rahmen auf der Zeile: Er ragt unter und über den Großbuchstaben gleich
+    // weit hinaus, der Text darin steht auf derselben Grundlinie wie die Zeile.
+    // Inhalt ohne reinen Text (Formel, Bild) steht senkrecht mittig.
+    let framed(width, stroke, radius, inset, alignment, content) = {
+      let depth = 0.26em
+      box(width: width, height: 1.2em, baseline: depth, stroke: stroke, radius: radius, inset: inset,
+        if content == none { none } else if text-of == none {
+          place(alignment + horizon, content)
+        } else {
+          set text(top-edge: "cap-height", bottom-edge: "baseline")
+          place(bottom + alignment, dy: -depth, content)
+        })
+    }
 
     let blank = if kind == "line" or kind == "dotted" {
       let rule = if kind == "dotted" {
@@ -103,7 +111,7 @@
     } else if kind == "box" {
       framed(
         width, stroke, 2pt, (x: 4pt),
-        if solved { center + horizon } else { left + horizon },
+        if solved { center } else { left },
         if solved { shown(body) } else { first },
       )
     } else {
@@ -119,11 +127,11 @@
             continue
           }
           used += 1
-          framed(1.15em, stroke, 0pt, 0pt, center + horizon,
+          framed(1.15em, stroke, 0pt, 0pt, center,
             if solved { shown(ch) } else if used == 1 and hint == "first" { ch })
         }
         for _ in range(count - used) {
-          framed(1.15em, stroke, 0pt, 0pt, center + horizon, none)
+          framed(1.15em, stroke, 0pt, 0pt, center, none)
         }
       })
     }
