@@ -1307,14 +1307,14 @@
 #let back-label-layout(pts, unit, shown) = {
   let c = (pts.map(p => p.at(0)).sum() / 3, pts.map(p => p.at(1)).sum() / 3)
   let up = pts.filter(p => p.at(1) < c.at(1)).len() == 2
-  let H = unit * height
+  let full = unit * height
   let m = back-safe
   let ys = pts.map(p => p.at(1))
   let wide = if up { calc.min(..ys) } else { calc.max(..ys) }
   let size = measure(shown)
   let (w, h) = (size.width / 1cm, size.height / 1cm)
   let gap = m + 0.06 * unit
-  let f = calc.min(0.9 * (unit * (1 - gap / H) - 2 * m / calc.sin(60deg)) / (w + unit * h / H), 1.9)
+  let f = calc.min(0.9 * (unit * (1 - gap / full) - 2 * m / calc.sin(60deg)) / (w + unit * h / full), 1.9)
   let (sw, sh) = (w * f, h * f)
   let rect = if up { (c.at(0) - sw / 2, wide + gap, c.at(0) + sw / 2, wide + gap + sh) }
     else { (c.at(0) - sw / 2, wide - gap - sh, c.at(0) + sw / 2, wide - gap) }

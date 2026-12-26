@@ -33,8 +33,10 @@
 ///   einzelnen Tischzelle (Zeilenmaß des Rasters).
 /// - seat-fill (color): Füllfarbe der Sitzplätze.
 /// - desk-fill (color): Füllfarbe des Lehrerpults.
-/// - table-fill (auto, color, gradient, tiling, none): Füllung der Tischflächen zwischen
-///   den Sitzplätzen eines Gruppentisches. `auto` leitet sie aus `seat-fill`
+/// - desk-label (content, str, none): Beschriftung des Lehrerpults, etwa
+///   `[Teacher]` in einem englischen Dokument; `none` lässt sie weg.
+/// - table-fill (auto, color, gradient, tiling, none): Füllung der Tischplatte,
+///   auf der die Sitzplätze eines Gruppentisches liegen. `auto` leitet sie aus `seat-fill`
 ///   ab, `none` schaltet sie ab.
 /// - number (bool): Platznummern klein mit anzeigen. Diese Nummern sind
 ///   es, die in der Vorgabe `fixed` von `sitzordnung` verwendet werden.
@@ -47,8 +49,9 @@
   names: (),
   cell-width: 2cm,
   cell-height: 1.2cm,
-  seat-fill: rgb("#cce0f5"),
-  desk-fill: rgb("#6b4c2a"),
+  seat-fill: rgb("#eef4fb"),
+  desk-fill: rgb("#25364a"),
+  desk-label: [Pult],
   table-fill: auto,
   number: false,
   rotation: 0deg,
@@ -64,7 +67,7 @@
     "mm-sitzplan",
     "sitzplan",
     rest,
-    allowed: ("names", "cell-width", "cell-height", "seat-fill", "desk-fill", "table-fill", "number", "rotation"),
+    allowed: ("names", "cell-width", "cell-height", "seat-fill", "desk-fill", "desk-label", "table-fill", "number", "rotation"),
   )
   check-type("mm-sitzplan", "sitzplan", "layout", layout, str, example: "\"TT.TT\\n..P..\"")
   check-type("mm-sitzplan", "sitzplan", "names", names, array, example: "(\"Anna\", \"Ben\")")
@@ -78,8 +81,9 @@
       )
     }
   }
-  check-type("mm-sitzplan", "sitzplan", "seat-fill", seat-fill, color, example: "rgb(\"#cce0f5\")")
-  check-type("mm-sitzplan", "sitzplan", "desk-fill", desk-fill, color, example: "rgb(\"#6b4c2a\")")
+  check-type("mm-sitzplan", "sitzplan", "seat-fill", seat-fill, color, example: "rgb(\"#eef4fb\")")
+  check-type("mm-sitzplan", "sitzplan", "desk-fill", desk-fill, color, example: "rgb(\"#25364a\")")
+  check-type("mm-sitzplan", "sitzplan", "desk-label", desk-label, (content, str, none), example: "[Pult]")
   check-type("mm-sitzplan", "sitzplan", "table-fill", table-fill, (color, gradient, tiling, auto, none), example: "luma(85%)")
   check-type("mm-sitzplan", "sitzplan", "number", number, bool)
   check-type("mm-sitzplan", "sitzplan", "rotation", rotation, angle, example: "90deg")
@@ -114,7 +118,8 @@
 
   // Tischflächen bestimmen: freie Zellen zwischen Sitzplätzen desselben
   // Gruppentisches werden als Tischkörper gezeichnet.
-  let koerper = if table-fill == none { (:) } else { table-cells(analyze-layout(layout, caller: "sitzplan")) }
+  let raum = analyze-layout(layout, caller: "sitzplan")
+  let koerper = if table-fill == none { (:) } else { table-cells(raum) }
 
   // Überzählige Namen fielen sonst still weg
   let seat-count = char-matrix.flatten().filter(is-seat).len()
@@ -131,7 +136,7 @@
   let orig-cols = char-matrix.at(0).len()
 
   // ── Namen VOR der Rotation zuweisen ────────────────────────────────
-  // Ergebnis: Matrix aus (kind, name, nummer)-Tupeln mit kind ∈ seat | desk | table | free
+  // Ergebnis: Matrix aus (kind, name, nummer, tisch)-Tupeln mit kind ∈ seat | desk | table | free
 
   let full-matrix = ()
   let idx = 0
@@ -141,14 +146,14 @@
       let ch = char-matrix.at(r).at(c)
       if is-seat(ch) {
         let name = if idx < names.len() { names.at(idx) } else { "" }
-        row.push(("seat", name, idx))
+        row.push(("seat", name, idx, raum.seats.at(idx).table))
         idx += 1
       } else if is-desk(ch) {
-        row.push(("desk", "", -1))
+        row.push(("desk", "", -1, none))
       } else if str(r) + "-" + str(c) in koerper {
-        row.push(("table", "", -1))
+        row.push(("table", "", -1, none))
       } else {
-        row.push(("free", "", -1))
+        row.push(("free", "", -1, none))
       }
     }
     full-matrix.push(row)
@@ -169,7 +174,7 @@
     (cell-width, cell-height)
   }
 
-  let fuellung = if table-fill == auto { seat-fill.desaturate(70%).darken(6%) } else { table-fill }
+  let fuellung = if table-fill == auto { seat-fill.darken(12%).saturate(12%) } else { table-fill }
 
   // ── P-Block Bounding-Box ermitteln ─────────────────────────────────
   // Alle zusammenhängenden P-Zeichen werden als EIN Block mit
@@ -237,6 +242,59 @@
     }
   }
 
+  // ── Tischplatten ───────────────────────────────────────────────────
+  // Jede Zelle zeichnet ihr Stück der Platte; zu Nachbarn desselben Tisches
+  // läuft es durch, sonst bleibt ein schmaler Rand mit runder Ecke.
+
+  // Bei `auto` richtet sich die Zelle nach dem Namen, nicht umgekehrt:
+  // dann füllt die Farbe die ganze Zelle, ohne Platte und runde Ecken.
+  let schlicht = zell-breite == auto or zell-hoehe == auto
+
+  let verbunden(r, c, dr, dc) = {
+    let (y, x) = (r + dr, c + dc)
+    if y < 0 or y >= nrows or x < 0 or x >= ncols { return false }
+    let a = rotated.at(r).at(c)
+    let b = rotated.at(y).at(x)
+    if a.at(0) not in ("seat", "table") or b.at(0) not in ("seat", "table") { return false }
+    a.at(0) == "table" or b.at(0) == "table" or a.at(3) == b.at(3)
+  }
+
+  let belegt(r, c, dr, dc) = {
+    let (y, x) = (r + dr, c + dc)
+    y >= 0 and y < nrows and x >= 0 and x < ncols and rotated.at(y).at(x).at(0) != "free"
+  }
+
+  // Rand der Platte je Seite (Abstand zur Zelle, Abstand zum Platz); die
+  // Summe ist immer 2pt, damit alle Plätze gleich groß sind.
+  // Durchlaufende Kanten überlappen etwas, sonst blitzt eine Haarlinie durch.
+  let platte(r, c, body) = {
+    let seiten = (top: (-1, 0), bottom: (1, 0), left: (0, -1), right: (0, 1))
+    let an = (:)
+    let aussen = (:)
+    let innen = (:)
+    for (seite, d) in seiten {
+      let v = verbunden(r, c, ..d)
+      let m = if v { -0.3pt } else if belegt(r, c, ..d) { 0.6pt } else { -1pt }
+      an.insert(seite, v)
+      aussen.insert(seite, m)
+      innen.insert(seite, 2pt - m)
+    }
+    let ecke(a, b) = if an.at(a) or an.at(b) { 0pt } else { 5pt }
+    pad(..aussen, block(
+      width: 100%,
+      height: 100%,
+      fill: fuellung,
+      radius: (
+        top-left: ecke("top", "left"),
+        top-right: ecke("top", "right"),
+        bottom-left: ecke("bottom", "left"),
+        bottom-right: ecke("bottom", "right"),
+      ),
+      inset: innen,
+      body,
+    ))
+  }
+
   // ── Rasterzellen aufbauen ──────────────────────────────────────────
   // Zellen in Lesereihenfolge (zeilenweise); Positionen, die vom
   // P-Block per rowspan/colspan abgedeckt werden, werden übersprungen.
@@ -261,31 +319,34 @@
         a + (grid.cell(
           colspan: p.b,
           rowspan: p.h,
-          fill: desk-fill,
-          stroke: 0.5pt + desk-fill.darken(30%),
-          align: center + horizon,
-          inset: 3pt,
-          if p.text { text(fill: white, weight: "bold", size: 0.85em, "Pult") },
-        ),)
-      } else if kind == "seat" {
-        a + (grid.cell(
-          fill: seat-fill,
-          stroke: 0.5pt + seat-fill.darken(40%),
-          align: center + horizon,
-          inset: 3pt,
+          ..if schlicht { (fill: desk-fill, align: center + horizon, inset: 3pt) } else { (inset: 1pt) },
           {
-            if number {
-              place(top + left, text(size: 0.5em, fill: luma(45%), str(nummer)))
+            let schild = if p.text and desk-label != none {
+              text(fill: if desk-fill.luma().components().first() < 60% { white } else { black }, weight: "bold", size: 0.85em, desk-label)
             }
-            text(size: 0.75em, name)
+            if schlicht { schild } else {
+              block(width: 100%, height: 100%, fill: desk-fill, radius: 5pt, align(center + horizon, schild))
+            }
           },
         ),)
+      } else if kind == "seat" {
+        let inhalt = {
+          if number {
+            place(top + left, text(size: 0.5em, fill: seat-fill.darken(55%), str(nummer)))
+          }
+          set par(leading: 0.4em, justify: false)
+          align(center + horizon, text(size: 0.8em, hyphenate: false, name))
+        }
+        let linie = 0.6pt + seat-fill.darken(35%)
+        a + (if schlicht {
+          grid.cell(fill: seat-fill, stroke: linie, inset: 3pt, inhalt)
+        } else {
+          grid.cell(inset: 0pt, platte(r, c, block(
+            width: 100%, height: 100%, fill: seat-fill, stroke: linie, radius: 3pt, inset: 2.5pt, inhalt,
+          )))
+        },)
       } else if kind == "table" {
-        a + (grid.cell(
-          fill: fuellung,
-          stroke: none,
-          [],
-        ),)
+        a + (if schlicht { grid.cell(fill: fuellung, []) } else { grid.cell(inset: 0pt, platte(r, c, [])) },)
       } else {
         // freier Platz
         a + (grid.cell(
@@ -300,7 +361,7 @@
   grid(
     columns: (zell-breite,) * ncols,
     rows: (zell-hoehe,) * nrows,
-    gutter: 2pt,
+    gutter: if schlicht { 2pt } else { 0pt },
     ..cells,
   )
 }

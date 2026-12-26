@@ -39,7 +39,7 @@
     #s.all-fulfilled.len() Schüler mit allen Wünschen ·
     #s.unfulfilled.len() ohne jeden Wunsch ·
     Positionswünsche #s.position-fulfilled von #s.position-total ·
-    #plan.points-rounded Punkte
+    #str(plan.points-rounded).replace(".", ",") Punkte
   ]
 }
 
@@ -112,7 +112,7 @@
   block(
     width: 100%,
     inset: 8pt,
-    radius: 3pt,
+    radius: 5pt,
     fill: luma(96%),
     [
       *Auswertung der Sitzordnung* (#plan.attempts Versuche,
@@ -169,7 +169,7 @@
     block(
       width: 100%,
       inset: 8pt,
-      radius: 3pt,
+      radius: 5pt,
       fill: rgb("#fff6e0"),
       [*Hinweise zur Wunschliste* #list(..plan.notes.map(h => [#h]))],
     )
@@ -194,9 +194,9 @@
 
   table(
     columns: (auto, auto, 1fr, 1fr),
-    inset: 4pt,
+    inset: (x: 5pt, y: 4.5pt),
     align: (left, center, left, left),
-    stroke: 0.4pt + luma(70%),
+    stroke: (_, y) => (bottom: if y == 0 { 0.8pt + luma(30%) } else { 0.4pt + luma(80%) }),
     table.header([*Schüler*], [*erfüllt*], [*sitzt bei*], [*offen*]),
     ..rows.flatten().map(x => [#x])
   )

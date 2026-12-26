@@ -1,7 +1,7 @@
 // erwartet: Ergebnis der Rechnung
 // erwartet: Potenz mit Exponent
 // nicht: Rechnu(ng)?(27|64|32)
-// nicht: Exponent ?(3|4|2) ?[0-9]
+// nicht: Exponent(3|4|2)
 // Lange Überschriften überdecken den Inhalt nicht: beim Stapel wird die
 // Überschrift kleiner oder der Zeilenkopf breiter, in der Kette passt sie in
 // eine Zeile (oder bricht um) und der Inhalt rückt nach unten.

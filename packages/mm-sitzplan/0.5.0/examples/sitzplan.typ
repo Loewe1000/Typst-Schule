@@ -3,7 +3,7 @@
 #import "@preview/mm-sitzplan:0.5.0": seating-report, seating-summary, sitzordnung, sitzplan
 
 #set page(paper: "a4", margin: 1.5cm)
-#set text(lang: "de", size: 10pt)
+#set text(lang: "de", font: ("Source Sans 3", "Fira Sans", "PT Sans", "New Computer Modern Sans"), size: 10pt)
 
 // Fünf Gruppentische zu je sechs Plätzen, Pult unten.
 #let layout = "

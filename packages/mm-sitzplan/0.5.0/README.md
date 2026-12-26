@@ -1,16 +1,42 @@
 # mm-sitzplan
 
-Seating charts for classrooms, with an optimizer for the best seating order.
+*Draw seating plans and find the best seating order.*
 
-Erstellt **Sitzpläne für Klassenräume** aus einem einfachen mehrzeiligen String –
-und sucht auf Wunsch die Sitzordnung, die am besten zu den Wünschen der Klasse passt.
+Mit `mm-sitzplan` zeichnen Sie Sitzpläne für Klassenräume: Den Raum tippen Sie als
+kleines Textbild, das Paket macht daraus Gruppentische, Plätze und Pult. Auf Wunsch
+sucht es auch die Sitzordnung: Es liest eine Liste, in der steht, wer neben wem und wo
+im Raum sitzen möchte, und verteilt die Klasse so, dass möglichst viele Wünsche in
+Erfüllung gehen und niemand leer ausgeht.
 
-Bausteine heißen deutsch (`sitzplan`, `sitzordnung`, `wunschliste`), alles in den
-Klammern (Parameter, Schlüssel, Werte) ist englisch. Der Layout-String und die
-Wunschliste samt ihren Positionsangaben (`vorne`, `v`, `!mitte` …) sind Daten und
-bleiben deutsch.
+![Sitzplan mit sechs Vierertischen und Pult, die Namen sind nach den Wünschen der Klasse verteilt](assets/plan.png)
 
-## Layout-Zeichen
+> **In English:** Type a classroom as a small text map and get a drawn seating plan; an
+> optional optimizer places the students according to their wishes. Function names, wish
+> lists, reports and error messages are German. Drawing alone works in any language: use
+> `desk-label: [Teacher]` for the desk.
+
+## Schnellstart
+
+```typ
+#import "@preview/mm-sitzplan:0.5.0": sitzplan
+
+#let layout = "
+  11.22.33
+  11.22.33
+  ........
+  ...PP..."
+
+#sitzplan(layout, names: ("Anna", "Ben", "Clara", "David", "Emil", "Eva"))
+```
+
+Die Namen füllen die Plätze zeilenweise von links nach rechts. Wer die Verteilung nicht
+selbst festlegen will, lässt sie [suchen](#sitzordnung-nach-wünschen).
+
+## Den Raum beschreiben
+
+Jedes Zeichen ist ein Feld im Raum. Plätze mit demselben Zeichen gehören zu einem Tisch.
+
+![Drei Räume mit ihrem Textbild: Vierertische mit T, ein Blocktisch mit Kopfplätzen und eine U-Form](assets/tische.png)
 
 | Zeichen | Bedeutung |
 |---------|-----------|
@@ -23,26 +49,10 @@ bleiben deutsch.
 Leerraum am Zeilenanfang und -ende wird ignoriert, eingerückte Strings sind also erlaubt.
 Zwischen den Sitzplätzen eines Gruppentisches wird die Tischfläche automatisch gezeichnet.
 
-## Sitzplan zeichnen
+Schrift und Schriftgröße übernimmt der Sitzplan vom Dokument. Mit `number: true` stehen
+die Platznummern klein in den Ecken, `rotation: 180deg` dreht den Plan in die Sicht vom Pult.
 
-```typ
-#import "@preview/mm-sitzplan:0.5.0": sitzplan
-
-#let layout = "
-  .11..22.
-  .11..22.
-  .11..22.
-  ........
-  33.44.55
-  33.44.55
-  33.44.55
-  ........
-  ...PP..."
-
-#sitzplan(layout, names: ("Anna", "Ben", "Clara", "David", "Emil", "Eva"), number: true)
-```
-
-## Sitzordnung nach Schülerwünschen
+## Sitzordnung nach Wünschen
 
 ### 1. Wunschliste als CSV
 
@@ -103,6 +113,10 @@ Emil Roth||Eva Lang|Max Klein"
 #sitzplan(layout, names: plan.names)
 #seating-report(plan)
 ```
+
+`seating-report` zeigt, wie gut der Plan passt und welche Wünsche offen bleiben:
+
+![Bericht zur Sitzordnung: 27 von 35 Wünschen erfüllt, dazu je Kind die erfüllten und offenen Wünsche](assets/bericht.png)
 
 Erkannt werden auch `;`, Tabulator und `,` als Trennzeichen sowie Felder in
 Anführungszeichen, wie sie Tabellenprogramme schreiben. `read()` verträgt ungleich
@@ -285,9 +299,10 @@ dem die Standardbibliothek für `wasm32` fehlt.
 |-----------|-----|---------|--------------|
 | `names` | `array` | `()` | Namen, zeilenweise auf die Sitzplätze verteilt; mehr Namen als Plätze sind ein Fehler |
 | `cell-width` / `cell-height` | `length` | `2cm` / `1.2cm` | Größe einer Zelle |
-| `seat-fill` | `color` | hellblau | Füllfarbe der Sitzplätze |
-| `desk-fill` | `color` | braun | Füllfarbe des Pults |
-| `table-fill` | `auto`/`color`/`none` | `auto` | Tischfläche; `none` schaltet sie ab |
+| `seat-fill` | `color` | helles Blau | Füllfarbe der Sitzplätze |
+| `desk-fill` | `color` | Dunkelblau | Füllfarbe des Pults |
+| `desk-label` | `content`/`str`/`none` | `[Pult]` | Beschriftung des Pults; `none` lässt sie weg |
+| `table-fill` | `auto`/`color`/`none` | `auto` | Tischplatte unter den Plätzen; `none` schaltet sie ab |
 | `number` | `bool` | `false` | Platznummern anzeigen |
 | `rotation` | `angle` | `0deg` | `0deg`, `90deg`, `180deg`, `270deg` im Uhrzeigersinn |
 
@@ -330,6 +345,10 @@ Rückgabe: `(students:, notes:)`; je Schüler `name`, `position: (depth:, side:)
 
 ## Hinweise
 
+- Bausteine heißen deutsch (`sitzplan`, `sitzordnung`, `wunschliste`), Parameter und ihre Werte englisch.
+  Das Textbild und die Wunschliste sind Daten und bleiben deutsch.
+- Steht `cell-width` oder `cell-height` auf `auto`, richten sich die Felder nach den Namen; dann zeichnet
+  das Paket einfache Kästchen ohne Tischplatte und runde Ecken.
 - Gleicher `seed` ergibt immer denselben Plan.
 - Die Zonen `vorne`/`mitte`/`hinten` und `links`/`mitte`/`rechts` gelten für den
   **Gruppentisch als Ganzes**, nicht für einzelne Sitzreihen.

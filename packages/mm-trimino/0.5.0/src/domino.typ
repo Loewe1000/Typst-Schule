@@ -333,7 +333,7 @@
       let content-size = h-data.at("cap", default: h-data.k) * u * 11pt
       let size = calc.min(tf.size * unit, calc.max(content-size, tf.at("floor", default: 0) * unit))
       let body = domino-tag-body(tags.at(side), theme, size)
-      if tf.width != none and not wide { block(width: tf.width * unit, body) } else { body }
+      if tf.width != none and not wide { block(width: tf.width * unit, align(left, body)) } else { body }
     }
     let extra = (left: 0pt, right: 0pt, top: 0pt, bottom: 0pt)
     let placed = none
@@ -349,7 +349,11 @@
         placed = place(top + left, dx: -i + g, dy: -i - t + g, tag)
       } else if rot == 90deg {
         extra.right = t
-        placed = place(top + right, dx: i + t - g, dy: -i + g, rotate(90deg, reflow: true, tag))
+        // Um die Ecke gedreht: `reflow` verschöbe eine Überschrift, die
+        // länger ist als der Innenraum, über den Rahmen.
+        placed = place(top + right, dx: i + t - g, dy: -i + g, box(width: 0pt, height: 0pt,
+          rotate(90deg, origin: top + left, box(width: 0pt, height: 0pt,
+            place(top + left, box(width: if tf.width == none { w } else { tf.width * unit }, tag))))))
       } else {
         extra.left = t
         placed = place(bottom + left, dx: -i - t + g, dy: i - g, rotate(-90deg, reflow: true, tag))
