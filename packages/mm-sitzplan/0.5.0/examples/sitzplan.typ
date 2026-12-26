@@ -1,6 +1,6 @@
 // Sitzplan nach Wünschen: Raum zeichnen, Sitzordnung suchen, Bericht ausgeben.
 // Kompilieren:  typst compile examples/sitzplan.typ
-#import "@preview/mm-sitzplan:0.5.0": seating-report, seating-summary, sitzordnung, typlace
+#import "@preview/mm-sitzplan:0.5.0": seating-report, seating-summary, sitzordnung, sitzplan
 
 #set page(paper: "a4", margin: 1.5cm)
 #set text(lang: "de", size: 10pt)
@@ -32,7 +32,7 @@
 
 = Sitzplan
 
-#align(center, typlace(layout, names: plan.names, number: true))
+#align(center, sitzplan(layout, names: plan.names, number: true))
 
 #seating-summary(plan)
 

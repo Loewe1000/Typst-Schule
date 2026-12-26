@@ -1,12 +1,11 @@
 // Textblöcke und ASCII-Tabelle.
 #import "internal/check.typ": fail, check-named, check-value, check-type, check-positional, show-value
-#import "internal.typ": mono
 #import "numbers.typ": dec-to-bin, dec-to-hex
 
 /// Teilt die Buchstaben eines Textes in Blöcke fester Länge, getrennt durch
 /// Leerzeichen.
 ///
-/// Alles außer A–Z und a–z entfällt. Ein Text ohne Buchstaben ergibt `""`.
+/// Alles außer A–Z und a–z entfällt, auch Umlaute und ß. Ein Text ohne Buchstaben ergibt `""`.
 ///
 /// ```typ
 /// #text-to-blocks("HALLO WELT HEUTE")                 // "HALLO WELTH EUTE"
@@ -15,13 +14,12 @@
 ///
 /// - text (str): Text, der zerlegt wird
 /// - character-count (int): Zeichen je Block
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..rest (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> str
-#let text-to-blocks(text, character-count: 5, ..deprecated) = {
-  check-positional("mm-informatik", "text-to-blocks", deprecated,
+#let text-to-blocks(text, character-count: 5, ..rest) = {
+  check-positional("mm-informatik", "text-to-blocks", rest,
     hint: "die Blocklänge benannt schreiben – `character-count: 5`")
-  check-named("mm-informatik", "text-to-blocks", deprecated,
-    renamed: (block-size: "character-count"),
+  check-named("mm-informatik", "text-to-blocks", rest,
     allowed: ("character-count",))
   check-type("mm-informatik", "text-to-blocks", "text", text, str, example: "\"HALLO WELT\"")
   check-type("mm-informatik", "text-to-blocks", "character-count", character-count, int, example: "5")
@@ -43,6 +41,16 @@
     blocks.push(current)
   }
   blocks.join(" ", default: "")
+}
+
+// Zellen der ASCII-Tabelle in Festbreitschrift.
+#let mono(body) = text(font: ("DejaVu Sans Mono", "Liberation Mono"), body)
+
+// Kurznamen der Steuerzeichen 0 bis 31, dazu 127.
+#let control-names = ("NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI DLE DC1 DC2 DC3 DC4 "
+  + "NAK SYN ETB CAN EM SUB ESC FS GS RS US").split(" ")
+#let character-name(code) = {
+  if code == 127 { "DEL" } else if code < 32 { control-names.at(code) } else if code == 32 { "␣" } else { str.from-unicode(code) }
 }
 
 #let field-headers = (character: "Zeichen", dec: "Dezimal", bin: "Binär", hex: "Hex")
@@ -72,6 +80,9 @@
   if type(value) != str or value.clusters().len() != 1 {
     fail("mm-informatik", "ascii-table", "`domains` enthält `" + show-value(domain) + "` – ein Bereich ist ein einzelnes Zeichen (`\"a\"`) oder ein Paar aus zwei Zeichen (`(\"a\", \"z\")`)")
   }
+  if value.codepoints().len() != 1 or value.to-unicode() > 127 {
+    fail("mm-informatik", "ascii-table", "`domains` enthält `" + show-value(value) + "` – das Zeichen steht nicht im ASCII-Code, der von 0 bis 127 reicht (ohne Umlaute, ß und €)")
+  }
 }
 
 /// Setzt eine ASCII-Tabelle für einzelne Zeichen oder Zeichenbereiche.
@@ -87,22 +98,21 @@
 /// #ascii-table(domains: (("a", "e"), "z"), fields: ("character", "dec", "hex", "bin"))
 /// ```
 ///
-/// - domains (array): Bereiche: einzelne Zeichen (`"a"`) oder Paare `(von, bis)`
+/// - domains (array): Bereiche aus dem ASCII-Code (0 bis 127): einzelne Zeichen (`"a"`) oder Paare `(von, bis)`
 /// - rows (int): Zeilen je Spaltenblock
 /// - fields (array): Spalten je Zeichen aus `"character"`, `"dec"`, `"bin"`, `"hex"`
 /// - colored (bool): farbige statt grauer Spaltenhintergründe
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..rest (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> content
 #let ascii-table(
   domains: (("a", "z"),),
   rows: 5,
   fields: ("character", "dec"),
   colored: true,
-  ..deprecated,
+  ..rest,
 ) = {
-  check-positional("mm-informatik", "ascii-table", deprecated)
-  check-named("mm-informatik", "ascii-table", deprecated,
-    renamed: (ranges: "domains", height: "rows", variants: "fields"),
+  check-positional("mm-informatik", "ascii-table", rest)
+  check-named("mm-informatik", "ascii-table", rest,
     allowed: ("domains", "rows", "fields", "colored"))
   check-type("mm-informatik", "ascii-table", "domains", domains, array, example: "((\"a\", \"z\"),)")
   check-type("mm-informatik", "ascii-table", "rows", rows, int, example: "5")
@@ -119,8 +129,7 @@
   }
   for field in fields {
     check-value("mm-informatik", "ascii-table", "fields", field,
-      ("character", "dec", "bin", "hex"),
-      renamed: (char: "character"))
+      ("character", "dec", "bin", "hex"))
   }
 
   // Alle Zeichen aus den Bereichen sammeln
@@ -168,8 +177,8 @@
         let code = character.to-unicode()
         for (index, field) in fields.enumerate() {
           let cell-content = if field == "character" {
-            // Leerzeichen als sichtbares Zeichen
-            if character == " " { [#mono[␣]] } else { [#mono[#character]] }
+            // Leerzeichen und Steuerzeichen als sichtbare Zeichen
+            [#mono(character-name(code))]
           } else if field == "dec" {
             [#mono[#code]]
           } else if field == "bin" {

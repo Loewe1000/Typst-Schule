@@ -134,7 +134,7 @@
   let side = _vorderseite(matrix, front)
 
   // Sitzplätze in Lesereihenfolge (links→rechts, oben→unten).
-  // Der Index ist zugleich die Position im `names`-Array von typlace().
+  // Der Index ist zugleich die Position im `names`-Array von sitzplan().
   let roh = ()
   for r in range(rows) {
     for c in range(columns) {

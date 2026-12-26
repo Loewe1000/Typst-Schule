@@ -28,23 +28,19 @@
 ///   einen Namen nennt, hat keine zweite Chance.
 ///
 ///   Standardmäßig aus, weil der Fairness-Bonus das schon leistet – er gilt je
-///   Schüler einmal, unabhängig von der Länge seiner Liste. An einer echten
-///   Klasse gemessen bekam das einzige Kind mit nur einem Wunsch diesen in
-///   jeder Einstellung und bei jedem Seed; `(1.3, 1.15, 1.0)` kostete dafür im
-///   Mittel anderthalb erfüllte Wünsche anderswo. Wer es dennoch will:
+///   Schüler einmal, unabhängig von der Länge seiner Liste. Wer es dennoch will:
 ///   `weights: (wish-count: (1.3, 1.15, 1.0))`.
 /// - `fairness`: Einmalbonus dafür, dass ein Schüler *überhaupt* einen
 ///   Wunsch erfüllt bekommt. Verhindert, dass wenige Schüler alle Wünsche
 ///   bekommen und andere leer ausgehen.
 /// - `priority`: Bonus für einen Schüler aus der Liste `priority` (siehe
 ///   `sitzordnung`), wenn er *alle* seine Wünsche erfüllt bekommt. Gedacht
-///   für Kinder, die im letzten Plan nur einen Teil bekommen haben. Liegt
-///   bewusst unter `fairness`: erst bekommt jeder einen Wunsch, dann die
-///   Vorrang-Kinder alle.
+///   für Kinder, die im letzten Plan nur einen Teil bekommen haben. Wiegt mehr
+///   als `fairness`; wer beides will, setzt zusätzlich `nobody-empty: true`.
 /// - `rejection`: Abzug, wenn eine abgelehnte Person am selben Tisch sitzt.
 /// - `constraint`: Abzug für eine verletzte Vorgabe (`apart`, `together`). So
-///   groß, dass die Suche solche Pläne immer verlässt; bleibt am Ende doch
-///   eine Verletzung übrig, sind die Vorgaben nicht erfüllbar.
+///   groß, dass die Suche solche Pläne verlässt; reicht er bei großen eigenen
+///   Gewichten nicht, vergrößert ihn `sitzordnung` selbst.
 /// - `position`: Bonus je erfüllter Positionsachse (Tiefe vorne/mitte/hinten,
 ///   Seite links/mitte/rechts).
 /// - `position-avoided`: Abzug je ausdrücklich gemiedener Zone (in der
@@ -149,22 +145,46 @@
   let paare(schluessel) = {
     let liste = range(n).map(_ => ())
     for paar in constraints.at(schluessel, default: ()) {
-      let a = index-of.at(paar.at(0), default: none)
-      let b = index-of.at(paar.at(1), default: none)
-      if a == none or b == none {
+      if type(paar) != array or paar.dedup().len() < 2 {
+        fail(
+          "mm-sitzplan",
+          "sitzordnung",
+          "die Vorgabe `" + schluessel + "` erwartet eine Liste von Gruppen aus mindestens zwei Namen, bekam den Eintrag `" + repr(paar) + "` – zum Beispiel `" + schluessel + ": ((\"Max\", \"Moritz\"),)` (Komma nach der Klammer)",
+        )
+      }
+      let nummern = paar.map(n => index-of.at(n, default: none))
+      if none in nummern {
         fail(
           "mm-sitzplan",
           "sitzordnung",
           "die Vorgabe `" + schluessel + "` nennt einen unbekannten Namen: " + paar.map(str).join(" / ") + " – Namen wie in der Wunschliste schreiben",
         )
       }
-      liste.at(a) = (liste.at(a) + (b,)).dedup()
-      liste.at(b) = (liste.at(b) + (a,)).dedup()
+      // Bei mehr als zwei Namen gilt die Vorgabe für jedes Paar der Gruppe
+      for a in nummern {
+        for b in nummern {
+          if a != b { liste.at(a) = (liste.at(a) + (b,)).dedup() }
+        }
+      }
     }
     liste
   }
   let apart = paare("apart")
   let together = paare("together")
+
+  // `apart` und `together` sind hart: ihr Abzug muss mehr wiegen als alles,
+  // was ein Plan an Punkten bringen kann, auch bei großen eigenen Gewichten.
+  if (apart + together).any(l => l.len() > 0) {
+    let max-abs(..werte) = calc.max(0.0, ..werte.pos().flatten().map(x => calc.abs(float(x))))
+    let nachbar = max-abs(g.adjacent, g.table, g.near)
+    let grenze = range(n).map(i => {
+      let sozial = wishes.at(i).len() * max-abs(g.ranks) * max-abs(g.tiers) * nachbar
+      (calc.max(1.0, max-abs(g.wish-count)) * (sozial + max-abs(g.fairness) + max-abs(g.priority))
+        + rejections.at(i).len() * max-abs(g.rejection) * nachbar
+        + 2 * max-abs(g.position) + 2 * max-abs(g.position-avoided))
+    }).sum(default: 0.0)
+    if -g.constraint <= grenze { g.insert("constraint", -2.0 * grenze - 1.0) }
+  }
 
   // Rückwärtskanten: Schüler, deren Punktzahl sich ändert,
   // wenn Schüler i den Platz wechselt.
@@ -376,8 +396,8 @@
 
   let zone = seats.at(p).zone
   let s-i = problem.students.at(i)
-  let wunsch-pos = s-i.position
-  let meidet = s-i.position-avoided
+  let wunsch-pos = s-i.at("position", default: (:))
+  let meidet = s-i.at("position-avoided", default: (:))
   for axis in ("depth", "side") {
     let hier = zone.at(axis)
     if wunsch-pos.at(axis, default: none) == hier { summe += g.position }
@@ -488,9 +508,13 @@
           unerfuellbar.push((name: problem.students.at(i).name, zone: gewuenscht))
         }
       }
-      pos-gesamt += s-i.at("position-avoided", default: (:)).at(axis, default: ()).len()
+      // Gemiedene Zonen („nicht vorne") sind Wünsche wie die anderen:
+      // eingehalten heißt erfüllt.
+      let gemieden = s-i.at("position-avoided", default: (:)).at(axis, default: ()).len()
+      pos-gesamt += gemieden
+      mit-pos += gemieden
     }
-    mit-pos += d.position
+    mit-pos += d.position - d.position-violated
     pos-verletzt-gesamt += d.position-violated
     hart-gesamt += d.constraints-violated
     punkte-pos += d.position-points

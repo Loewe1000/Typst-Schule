@@ -522,9 +522,6 @@
   d
 }
 
-/// Themes, die es nicht mehr gibt: Name → Hinweis.
-#let removed-themes = (bauhaus: "das Theme `bauhaus` gibt es nicht mehr")
-
 /// Das Theme eines Aufrufs prüfen und ausrechnen: auto, Name oder Dictionary
 /// (mit `base`). Bricht mit einer Meldung ab, wenn etwas nicht stimmt.
 #let resolve-theme(pkg, fn, theme) = {
@@ -532,9 +529,6 @@
   let names = themes.keys()
   let list = names.map(n => "`\"" + n + "\"`").join(", ")
   let known(name, what) = {
-    if name in removed-themes {
-      fail(pkg, fn, removed-themes.at(name) + " – eines davon wählen: " + list)
-    }
     check-value(pkg, fn, what, name, names)
   }
   let source = if theme == auto { theme-sources.riso } else if type(theme) == str {
@@ -607,13 +601,15 @@
   } else { 0.04 }
   // Unterkante gut 2 mm über der Schnittlinie (bei 6 cm Kante), oben nur die
   // Geraden zur Mitte (Spitze bei 1/(2·√3) ≈ 0,289) und Platz für die Nummer.
-  let top = if number { 0.27 } else { 0.285 }
+  // Gerahmte Beschriftungen halten mehr Abstand, sonst decken sie die Nummer zu.
+  let framed = theme.label == "outline"
+  let top = if framed and number { 0.235 } else if number { 0.27 } else { 0.285 }
   let y0 = if theme.label == "tab" { 0.0 } else { 0.04 }
   // Schmale Leiste an der Kante: Text darüber; breites Band: Text darin.
   if theme.band != none {
     (y0, top) = if theme.band-depth < 0.1 { (theme.band-depth + 0.03, top) } else { (0.03, theme.band-depth - 0.015) }
   }
-  let gap = if theme.label == "field" { 0.03 } else { 0.0 }
+  let gap = if theme.label == "field" { 0.03 } else if framed { 0.02 } else { 0.0 }
   if theme.label == "field" { y0 = calc.max(y0, 0.045) }
   (y0: y0, top: top, r: r, gap: gap)
 }
@@ -631,6 +627,9 @@
     mark-six-nine(label, shown: displayed(label))
   }
   let paint = if theme.pill == none { white } else { theme.pill }
+  // Innenabstände in em der Beschriftung, nicht des Dokuments: sonst ist der
+  // Rahmen in kleinen Lösungsbildern zu groß und Nachbarn überdecken sich.
+  set text(size: size)
   if theme.label == "pill" {
     box(fill: paint, inset: (x: 0.4em, y: 0.32em), radius: 0.8em, stroke: 0.4pt + luma(70%), body)
   } else if theme.label == "outline" {
@@ -924,7 +923,7 @@
     let shown = if theme.at("code", default: none) != none {
       "T" + (if number < 10 { "0" } else { "" }) + str(number)
     } else { str(number) }
-    draw.content(c, text(font: code-font(theme), size: calc.max(6.5pt, calc.min(8pt, 0.045 * unit * 1cm)),
+    draw.content(c, text(font: code-font(theme), size: calc.max(5pt, calc.min(8pt, 0.045 * unit * 1cm)),
       fill: luma(40%), number-type: "lining", number-width: "tabular", top-edge: "bounds", bottom-edge: "bounds", shown))
   }
 }
@@ -1033,8 +1032,9 @@
   ).join("\n")
   let check = if "check" in d {
     let (cx, cy) = (d.check.at(0) + m.left, d.check.at(1) + m.top)
-    "\n" + rect(cx - 4, cy - 0.1, 8, 0.2) + "\n" + rect(cx - 0.1, cy - 4, 0.2, 8)
-      + "\n<circle cx=\"" + n(cx) + "\" cy=\"" + n(cy) + "\" r=\"2.4\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.2\"/>"
+    // Geklammert: eine Zeile, die mit `+` beginnt, wäre sonst ein eigener Ausdruck
+    ("\n" + rect(cx - 4, cy - 0.1, 8, 0.2) + "\n" + rect(cx - 0.1, cy - 4, 0.2, 8)
+      + "\n<circle cx=\"" + n(cx) + "\" cy=\"" + n(cy) + "\" r=\"2.4\" fill=\"none\" stroke=\"#000000\" stroke-width=\"0.2\"/>")
   } else { "" }
   // Je Kärtchen ein geschlossener Umriss; gemeinsame Kanten entdoppelt der
   // Leser. Ohne Umrisse die einzelnen Strecken.
@@ -1078,7 +1078,8 @@
 
 /// Kopf über Lösung und Schnittbogen. Der Titel ist das, woran die Lehrkraft
 /// den Satz erkennt; Spiel und Art des Blatts stehen klein dabei. Ohne Titel
-/// steht der Spielname an seiner Stelle. Die Gestalt wählt `theme.head`:
+/// steht der Spielname an seiner Stelle. `sticky` hält ihn bei der Zeichnung,
+/// auch wenn vor dem Spiel schon Text auf der Seite steht. Die Gestalt wählt `theme.head`:
 ///   "rule"   – Titel links, rechts Spiel und Art in Versalien, feine Linie
 ///   "band"   – Titelband in der Akzentfarbe mit hellen Kreisen, Art im weißen Kästchen
 ///   "tape"   – Titel in Handschrift auf Klebeband, Art auf einem schrägen Zettel
@@ -1094,7 +1095,7 @@
   set text(font: chrome, number-type: "lining", number-width: "tabular")
   set par(justify: false)
   if style == "band" {
-    block(below: 5mm, width: 100%, fill: accent, radius: 7pt, clip: true, inset: (x: 0.5cm, y: 0.38cm), {
+    block(sticky: true, below: 5mm, width: 100%, fill: accent, radius: 7pt, clip: true, inset: (x: 0.5cm, y: 0.38cm), {
       place(top + right, dx: 1.6cm, dy: -1.9cm, circle(radius: 2.2cm, fill: white.transparentize(86%)))
       place(bottom + right, dx: -3.6cm, dy: 1.1cm, circle(radius: 1cm, fill: white.transparentize(89%)))
       place(top + left, dx: 40%, dy: -0.9cm, circle(radius: 0.55cm, fill: white.transparentize(90%)))
@@ -1107,7 +1108,7 @@
     })
   } else if style == "tape" {
     let ink = theme.at("ink", default: ink-color)
-    block(below: 5mm, width: 100%, grid(columns: (1fr, auto), column-gutter: 1.2em, align: (left + bottom, right + bottom),
+    block(sticky: true, below: 5mm, width: 100%, grid(columns: (1fr, auto), column-gutter: 1.2em, align: (left + bottom, right + bottom),
       stack(spacing: 0.6em,
         text(font: display, size: 9pt, weight: 500, fill: accent, game),
         context {
@@ -1123,7 +1124,7 @@
   } else if style == "frame" {
     let night = theme.at("ink", default: ink-color)
     let code = code-font(theme)
-    block(below: 5mm, width: 100%, {
+    block(sticky: true, below: 5mm, width: 100%, {
       block(width: 100%, stroke: 0.9pt + night, radius: 3pt, inset: (x: 11pt, y: 8pt),
         grid(columns: (1fr, auto), column-gutter: 1em, align: (left + horizon, right + horizon),
           stack(spacing: 0.5em,
@@ -1139,7 +1140,7 @@
     let black = luma(12%)
     let shadow = theme.at("shadow", default: none)
     let shadow = if shadow == none { accent } else { shadow }
-    block(below: 5mm, width: 100%, {
+    block(sticky: true, below: 5mm, width: 100%, {
       grid(columns: (1fr, auto), column-gutter: 1em, align: (left + bottom, right + bottom),
         stack(spacing: 0.6em,
           box(fill: black, inset: (x: 0.5em, y: 0.38em), text(size: 7pt, weight: 700, tracking: 0.12em, fill: white,
@@ -1152,7 +1153,7 @@
       line(length: 100%, stroke: 3pt + black)
     })
   } else {
-    block(below: 4mm, {
+    block(sticky: true, below: 4mm, {
       grid(columns: (1fr, auto), align: (left + bottom, right + bottom), column-gutter: 1em,
         text(font: display, size: 13pt, weight: "semibold", fill: theme.at("ink", default: ink-color), shown),
         text(size: 7.5pt, tracking: 0.1em, fill: luma(35%), {
@@ -1568,7 +1569,9 @@
 /// Breite und Höhe des Satzspiegels der aktuellen Seite (nur im `context`).
 /// Ersetzt `layout(…)`, in dem keine Seitenumbrüche erlaubt sind.
 #let content-area() = {
-  let (w, h) = (page.width, page.height)
+  // Seiten ohne feste Höhe oder Breite (`auto`) rechnen wie A4.
+  let w = if page.width == auto { 21cm } else { page.width }
+  let h = if page.height == auto { 29.7cm } else { page.height }
   let m = page.margin
   let standard = 2.5 / 21 * calc.min(w, h)
   let side(key, axis) = {

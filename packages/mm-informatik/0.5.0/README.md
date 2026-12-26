@@ -31,7 +31,7 @@ Klartext: #caesar("KDOOR ZHOW", key: 3, inverse: true)
 
 #text-to-blocks("HALLO WELT HEUTE", character-count: 5)
 
-#let analysis = haeufigkeitsanalyse("Dies ist ein Beispieltext")
+#let analysis = frequency-analysis("Dies ist ein Beispieltext")
 #analysis.chart
 ```
 
@@ -43,10 +43,10 @@ Klartext: #caesar("KDOOR ZHOW", key: 3, inverse: true)
 | `caesar-table(key:)` | Schlüsseltabelle der Caesar-Chiffre |
 | `vigenere(text, key:, inverse:)` | Vigenère-Chiffre mit Schlüsselwort |
 | `atbash(text)`, `rot13(text)` | selbstinverse Chiffren |
-| `haeufigkeitsanalyse(text)` | Buchstaben zählen; Ergebnis mit `counts`, `frequencies`, `items`, `chart`, `text` |
-| `bin-to-dec`, `dec-to-bin`, `hex-to-dec`, `dec-to-hex` | Zahlensysteme |
-| `ascii-table(domains:, rows:, fields:, colored:)` | ASCII-Tabelle |
-| `text-to-blocks(text, character-count:)` | Text in Blöcken fester Länge |
+| `frequency-analysis(text)` | Buchstaben zählen; Ergebnis mit `counts`, `frequencies`, `items`, `chart`, `text` |
+| `bin-to-dec`, `dec-to-bin`, `hex-to-dec`, `dec-to-hex` | Zahlensysteme, Zahlen ab 0, ohne führende Nullen; `dec-to-bin` und `dec-to-hex` liefern Text |
+| `ascii-table(domains:, rows:, fields:, colored:)` | ASCII-Tabelle, Zeichen 0 bis 127 |
+| `text-to-blocks(text, character-count:)` | Text in Blöcken fester Länge; nur A–Z und a–z bleiben, Umlaute und ß entfallen (vorher als `AE`, `SS` schreiben) |
 
 ## Schriften
 

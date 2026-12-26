@@ -11,24 +11,12 @@
 
 #import "internal/check.typ": fail, check-named, check-value, check-type, check-not-empty, check-positional
 #import "geometry.typ": analyze-layout
-#import "data.typ": check-entries, check-students, parse-students
+#import "data.typ": check-resolved, check-students, parse-students
 #import "wasm.typ": wasm-search
 #import "scoring.typ": (
   score-plan, build-problem, normalize-constraints, seat-of-students, student-score, default-weights,
   statistics, swap-delta,
 )
-
-// ── Alte und neue Namen zugleich ───────────────────────────────────
-
-// Neue Namen, die ausdrücklich gesetzt wurden (Wert weicht von der Vorgabe
-// ab), zusammen mit dem Sink: so meldet `check-named` „alt und neu zugleich".
-#let _gesetzt(deprecated, paare) = {
-  let d = deprecated.named()
-  for (name, paar) in paare {
-    if paar.at(0) != paar.at(1) { d.insert(name, paar.at(0)) }
-  }
-  d
-}
 
 // ── Zufall ─────────────────────────────────────────────────────────
 // Bewusst ein einfacher, schneller LCG: der Optimierer zieht sehr viele
@@ -96,7 +84,7 @@
       fail(
         "mm-sitzplan",
         "sitzordnung",
-        "Platz " + str(platz) + " für " + name + " gibt es nicht – erlaubt sind 0 bis " + str(anzahl-p - 1) + " (`typlace(number: true)` zeigt die Nummern)",
+        "Platz " + str(platz) + " für " + name + " gibt es nicht – erlaubt sind 0 bis " + str(anzahl-p - 1) + " (`sitzplan(number: true)` zeigt die Nummern)",
       )
     }
     if str(platz) in belegt-fest {
@@ -262,7 +250,7 @@
 /// Sucht die Sitzordnung, die am besten zu den Wünschen passt.
 ///
 /// Das Ergebnis ist ein Dictionary. Die wichtigsten Schlüssel: `names`
-/// (Namen in Platzreihenfolge, direkt an `typlace(names: …)` weiterreichen),
+/// (Namen in Platzreihenfolge, direkt an `sitzplan(names: …)` weiterreichen),
 /// `points`, `statistics`, `details`, `notes`, `geometry` und `problem`.
 ///
 /// - layout (str): Layout-String des Raumes.
@@ -302,14 +290,14 @@
 ///   `typst eval 'query(<seating-result>).first().value' --in Plan-11.typ`
 ///   herausholt. Wer in *keinem* davon alle Wünsche bekommen hat, kommt
 ///   automatisch zu `priority` dazu. Kinder, die in einem Vorplan fehlen,
-///   zählen dort nicht. liest auch die Dateien von typlace 0.0.2.
+///   zählen dort nicht.
 /// - nobody-empty (bool): Ein Plan, in dem jemand ganz ohne Wunsch bleibt,
 ///   wird nur genommen, wenn sich keiner ohne finden lässt. Die Suche hängt
 ///   dafür weitere Blöcke von `attempts` Startplänen an, bis jeder
 ///   mindestens einen Wunsch hat oder `max-attempts` erreicht ist.
 /// - max-attempts (auto, int): Obergrenze für `nobody-empty`, Standard
 ///   zwanzigmal `attempts`.
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..rest (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
 #let sitzordnung(
   layout,
@@ -330,52 +318,19 @@
   previous: (),
   nobody-empty: false,
   max-attempts: auto,
-  ..deprecated,
+  ..rest,
 ) = {
   let fn = "sitzordnung"
   check-positional(
     "mm-sitzplan",
     fn,
-    deprecated,
+    rest,
     hint: "nur Layout und Wunschliste stehen vorn – alles andere benannt schreiben (`seed: 7`)",
   )
   check-named(
     "mm-sitzplan",
     fn,
-    _gesetzt(deprecated, (
-      constraints: (constraints, (:)),
-      weights: (weights, (:)),
-      position-share: (position-share, auto),
-      quality: (quality, "normal"),
-      attempts: (attempts, auto),
-      max-steps: (max-steps, auto),
-      front: (front, auto),
-      perspective: (perspective, "student"),
-      strict: (strict, true),
-      duration: (duration, none),
-      engine: (engine, "wasm"),
-      priority: (priority, ()),
-      previous: (previous, ()),
-      nobody-empty: (nobody-empty, false),
-      max-attempts: (max-attempts, auto),
-    )),
-    renamed: (
-      vorgaben: "constraints",
-      gewichte: "weights",
-      position-anteil: "position-share",
-      qualitaet: "quality",
-      versuche: "attempts",
-      max-schritte: "max-steps",
-      vorne: "front",
-      perspektive: "perspective",
-      streng: "strict",
-      dauer: "duration",
-      motor: "engine",
-      vorrang: "priority",
-      vorplaene: "previous",
-      niemand-leer: "nobody-empty",
-      max-versuche: "max-attempts",
-    ),
+    rest,
     allowed: (
       "constraints",
       "weights",
@@ -416,7 +371,6 @@
     "quality",
     quality,
     ("fast", "normal", "thorough"),
-    renamed: (schnell: "fast", gruendlich: "thorough"),
   )
   check-value(
     "mm-sitzplan",
@@ -424,26 +378,13 @@
     "front",
     front,
     (auto, "top", "bottom", "left", "right"),
-    renamed: (oben: "top", unten: "bottom", links: "left", rechts: "right"),
   )
-  check-value("mm-sitzplan", fn, "perspective", perspective, ("student", "plan"), renamed: (schueler: "student"))
+  check-value("mm-sitzplan", fn, "perspective", perspective, ("student", "plan"))
   check-named(
     "mm-sitzplan",
     fn,
     weights,
     what: "Schlüssel",
-    renamed: (
-      direkt: "adjacent",
-      tisch: "table",
-      nah: "near",
-      raenge: "ranks",
-      stufen: "tiers",
-      wunschzahl: "wish-count",
-      ablehnung: "rejection",
-      hart: "constraint",
-      position-meidet: "position-avoided",
-      vorrang: "priority",
-    ),
     allowed: default-weights.keys(),
   )
   let constraints = normalize-constraints(constraints)
@@ -452,16 +393,6 @@
     fn,
     constraints,
     what: "Schlüssel",
-    renamed: (
-      fest: "fixed",
-      muss-vorne: "must-front",
-      muss-mitte: "must-middle",
-      muss-hinten: "must-back",
-      muss-links: "must-left",
-      muss-rechts: "must-right",
-      getrennt: "apart",
-      zusammen: "together",
-    ),
     allowed: ("fixed", "must-front", "must-middle", "must-back", "must-left", "must-right", "apart", "together"),
   )
   for (schluessel, wert) in constraints {
@@ -471,6 +402,23 @@
       check-type("mm-sitzplan", fn, schluessel, wert, array, example: if schluessel in ("apart", "together") {
         "((\"Max\", \"Moritz\"),)"
       } else { "(\"Eva Lang\",)" })
+    }
+  }
+  for (name, wert, kleinster) in (("attempts", attempts, 1), ("max-steps", max-steps, 0), ("max-attempts", max-attempts, 1)) {
+    if wert != auto and wert < kleinster {
+      fail("mm-sitzplan", fn, "`" + name + ": " + str(wert) + "` ist zu klein – mindestens " + str(kleinster) + " angeben oder weglassen")
+    }
+  }
+  for (name, wert) in weights {
+    if name not in ("ranks", "tiers", "wish-count") {
+      check-type("mm-sitzplan", fn, name, wert, (int, float), example: repr(default-weights.at(name)))
+    }
+  }
+  for name in ("ranks", "tiers", "wish-count") {
+    let liste = weights.at(name, default: (1.0,))
+    check-type("mm-sitzplan", fn, name, liste, array, example: "(1.0, 0.7, 0.45)")
+    if liste.len() == 0 or liste.any(x => type(x) not in (int, float)) {
+      fail("mm-sitzplan", fn, "`" + name + "` erwartet eine Liste aus ein bis drei Zahlen, bekam `" + repr(liste) + "` – zum Beispiel `(1.0, 0.7, 0.45)`")
     }
   }
   let stufe = _budget.at(engine).at(quality)
@@ -483,12 +431,10 @@
   let data = if type(students) == dictionary and "students" in students {
     // Ergebnis von `wunschliste()` oder ein selbst gebautes Dictionary: die
     // Namen sind schon aufgelöst und bleiben, wie sie sind. Geprüft werden
-    // nur die Schlüssel und Zonenwerte, damit alte Namen nicht still
-    // übergangen werden.
-    check-entries(students, caller: fn)
+    // Schlüssel, Zonenwerte, Namen und Platzzahl.
+    check-resolved(students, seat-count: geometry.seats.len(), caller: fn)
   } else if type(students) == str or (type(students) == array and students.any(z => type(z) != dictionary)) {
     // Roher Text oder Zeilen aus `csv(...)`: erst einlesen, dann prüfen.
-    // (Bis 0.0.2 scheiterten csv-Zeilen hier, obwohl sie dokumentiert waren.)
     check-students(
       parse-students(students, caller: fn),
       seat-count: geometry.seats.len(),
@@ -497,6 +443,17 @@
     )
   } else {
     check-students(students, seat-count: geometry.seats.len(), strict: strict, caller: fn)
+  }
+
+  // Das Plugin kennt je drei Werte für Rang, Stufe und Wunschzahl; ab dem
+  // vierten Wunsch gilt der dritte.
+  if engine == "wasm" {
+    for name in ("ranks", "tiers", "wish-count") {
+      let liste = weights.at(name, default: ())
+      if liste.len() > 3 {
+        fail("mm-sitzplan", fn, "`" + name + "` hat " + str(liste.len()) + " Werte, das Plugin rechnet mit höchstens drei – drei Werte angeben (der letzte gilt für alle weiteren Wünsche) oder `engine: \"typst\"` setzen")
+      }
+    }
   }
 
   // Vorrang: Hand-Liste plus alle, die in keinem Vorplan alle Wünsche hatten.
@@ -508,14 +465,14 @@
       fail("mm-sitzplan", fn, "`priority` nennt " + name + ", das steht nicht in der Wunschliste – Schreibweise prüfen")
     }
   }
-  // Eintrag eines Schülers in einem Vorplan: 0.5.0 schreibt `students` mit
-  // `fulfilled`/`named`, 0.0.2 schrieb `schueler` mit `erfuellt`/`genannt`.
+  for v in previous {
+    if type(v) != dictionary or type(v.at("students", default: none)) != dictionary {
+      fail("mm-sitzplan", fn, "`previous` erwartet den Inhalt von `seating-result` eines früheren Plans (mit dem Schlüssel `students`) – zum Beispiel `(json(\"Plan-11.json\"),)`")
+    }
+  }
+  // Eintrag eines Schülers in einem Vorplan
   let eintrag(v, name) = {
-    let neu = v.at("students", default: (:))
-    if name in neu { return (neu.at(name).fulfilled, neu.at(name).named) }
-    let alt = v.at("schueler", default: (:))
-    if name in alt { return (alt.at(name).erfuellt, alt.at(name).genannt) }
-    none
+    if name in v.students { (v.students.at(name).fulfilled, v.students.at(name).named) }
   }
   let aus-vorplaenen = ()
   for name in alle-namen {

@@ -13,5 +13,5 @@ Klartext: #caesar("KDOOR ZHOW", key: 3, inverse: true)
 
 #text-to-blocks("HALLO WELT HEUTE", character-count: 5)
 
-#let analysis = haeufigkeitsanalyse("Dies ist ein Beispieltext")
+#let analysis = frequency-analysis("Dies ist ein Beispieltext")
 #analysis.chart

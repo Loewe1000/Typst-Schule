@@ -13,7 +13,8 @@
 /// - zahl (string, integer): Die Binärzahl (z.B. `"1010"` oder `1010`).
 /// -> integer
 #let bin2dec(zahl) = {
-  let binary = str(zahl)
+  // Leerzeichen zwischen Vierergruppen zählen nicht als Stelle
+  let binary = str(zahl).replace(regex("\\s"), "")
   let ergebnis = 0
 
   for (i, bit) in binary.codepoints().enumerate() {
@@ -330,7 +331,7 @@
 /// -> function
 #let vigenere(keyword, advanced: false) = {
   let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-  let clean-keyword = upper(keyword).codepoints().filter(c => c.match(regex("[A-Z]")) != none).join("")
+  let clean-keyword = upper(keyword).codepoints().filter(c => c.match(regex("[A-Z]")) != none).join("", default: "")
 
   if clean-keyword.len() == 0 {
     panic("Schlüsselwort muss mindestens einen Buchstaben enthalten!")
@@ -412,8 +413,8 @@
 /// verwendet werden.
 ///
 /// ```typ
-/// #rot13("Hallo") // → "Uryyb"
-/// #rot13("Uryyb") // → "Hallo"
+/// #rot13("Hallo") // → "Unyyb"
+/// #rot13("Unyyb") // → "Hallo"
 /// ```
 ///
 /// -> function
@@ -433,7 +434,7 @@
 /// - block-size (integer): Anzahl der Zeichen pro Block (Standard: `5`).
 /// -> content
 #let text-to-blocks(text, block-size: 5) = {
-  let clean = text.codepoints().filter(c => c.match(regex("[A-Za-z]")) != none).join("")
+  let clean = text.codepoints().filter(c => c.match(regex("[A-Za-z]")) != none).join("", default: "")
   let blocks = ()
   let current = ""
 
@@ -463,8 +464,8 @@
 /// `(encode: function, decode: function)`
 ///
 /// ```typ
-/// #atbash()("HALLO") // → "SVOOL"
-/// #atbash()("SVOOL") // → "HALLO"
+/// #atbash()("HALLO") // → "SZOOL"
+/// #atbash()("SZOOL") // → "HALLO"
 /// ```
 ///
 /// - advanced (boolean): Gibt erweiterten Dictionary-Modus zurück wenn `true`.

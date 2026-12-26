@@ -140,13 +140,19 @@
   let paare(schluessel) = {
     let liste = range(n).map(_ => ())
     for paar in vorgaben.at(schluessel, default: ()) {
-      let a = index-von.at(paar.at(0), default: none)
-      let b = index-von.at(paar.at(1), default: none)
-      if a == none or b == none {
+      if type(paar) != array or paar.dedup().len() < 2 {
+        panic("typlace: Vorgabe „" + schluessel + "“ erwartet eine Liste von Namensgruppen, z. B. " + schluessel + ": ((\"Max\", \"Moritz\"),) – bekommen: " + repr(paar))
+      }
+      let nummern = paar.map(n => index-von.at(n, default: none))
+      if none in nummern {
         panic("typlace: Vorgabe „" + schluessel + "“ nennt einen unbekannten Namen: " + paar.map(str).join(" / "))
       }
-      liste.at(a) = (liste.at(a) + (b,)).dedup()
-      liste.at(b) = (liste.at(b) + (a,)).dedup()
+      // Bei mehr als zwei Namen gilt die Vorgabe für jedes Paar der Gruppe
+      for a in nummern {
+        for b in nummern {
+          if a != b { liste.at(a) = (liste.at(a) + (b,)).dedup() }
+        }
+      }
     }
     liste
   }
@@ -364,8 +370,8 @@
 
   let zone = plaetze.at(p).zone
   let s-i = kontext.schueler.at(i)
-  let wunsch-pos = s-i.position
-  let meidet = s-i.position-meidet
+  let wunsch-pos = s-i.at("position", default: (:))
+  let meidet = s-i.at("position-meidet", default: (:))
   for achse in ("tiefe", "seite") {
     let hier = zone.at(achse)
     if wunsch-pos.at(achse, default: none) == hier { summe += g.position }
@@ -476,9 +482,13 @@
           unerfuellbar.push((name: kontext.schueler.at(i).name, zone: gewuenscht))
         }
       }
-      pos-gesamt += s-i.at("position-meidet", default: (:)).at(achse, default: ()).len()
+      // Gemiedene Zonen („nicht vorne") sind Wünsche wie die anderen:
+      // eingehalten heißt erfüllt.
+      let gemieden = s-i.at("position-meidet", default: (:)).at(achse, default: ()).len()
+      pos-gesamt += gemieden
+      mit-pos += gemieden
     }
-    mit-pos += d.position
+    mit-pos += d.position - d.position-verletzt
     pos-verletzt-gesamt += d.position-verletzt
     hart-gesamt += d.hart-verletzt
     punkte-pos += d.punkte-position

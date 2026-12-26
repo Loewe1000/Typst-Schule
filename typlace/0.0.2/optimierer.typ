@@ -308,15 +308,39 @@
   let anzahl-versuche = if versuche == auto { stufe.versuche } else { versuche }
   let grenze = if max-schritte == auto { stufe.max-schritte } else { max-schritte }
   let obergrenze = if max-versuche == auto { 20 * anzahl-versuche } else { max-versuche }
+  if anzahl-versuche < 1 { panic("typlace: versuche muss mindestens 1 sein.") }
+  if grenze < 0 { panic("typlace: max-schritte darf nicht negativ sein.") }
+  if obergrenze < 1 { panic("typlace: max-versuche muss mindestens 1 sein.") }
 
   let geo = plaetze-analysieren(layout, vorne: vorne, perspektive: perspektive)
 
   let daten = if type(schueler) == dictionary and "schueler" in schueler {
-    schueler
-  } else if type(schueler) == str {
+    // Fertige Liste: Namen sind aufgelöst, geprüft werden Eindeutigkeit und Platzzahl
+    let namen = schueler.schueler.map(s => s.name)
+    if namen.dedup().len() < namen.len() {
+      panic("typlace: Doppelte Namen in der Wunschliste. Bitte durch Nachnamen oder Anfangsbuchstaben eindeutig machen.")
+    }
+    if namen.len() > geo.plaetze.len() {
+      panic("typlace: " + str(namen.len()) + " Schüler, aber nur " + str(geo.plaetze.len()) + " Sitzplätze im Layout.")
+    }
+    (hinweise: ()) + schueler
+  } else if type(schueler) == str or (type(schueler) == array and schueler.any(z => type(z) != dictionary)) {
+    // Text oder Zeilen aus csv(...)
     wunschliste(schueler, plaetze: geo.plaetze.len(), streng: streng)
   } else {
     schueler-pruefen(schueler, plaetze: geo.plaetze.len(), streng: streng)
+  }
+
+  // Das Plugin kennt je drei Werte für Rang, Stufe und Wunschzahl; ab dem
+  // vierten Wunsch gilt der dritte. Weicht ein weiterer Wert davon ab, würde
+  // nach anderen Gewichten gesucht als bewertet.
+  if motor == "wasm" and daten.schueler.any(s => s.at("wuensche", default: ()).len() > 3) {
+    for name in ("raenge", "stufen", "wunschzahl") {
+      let liste = gewichte.at(name, default: ())
+      if type(liste) == array and liste.len() > 3 and liste.slice(3).any(x => x != liste.at(2)) {
+        panic("typlace: " + name + " hat " + str(liste.len()) + " Werte, das Plugin rechnet mit höchstens drei. Bitte drei Werte angeben oder motor: \"typst\" setzen.")
+      }
+    }
   }
 
   // Vorrang aus früheren Plänen ableiten und mit der Hand-Liste vereinen.

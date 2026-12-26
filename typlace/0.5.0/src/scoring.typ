@@ -149,17 +149,27 @@
   let paare(schluessel) = {
     let liste = range(n).map(_ => ())
     for paar in constraints.at(schluessel, default: ()) {
-      let a = index-of.at(paar.at(0), default: none)
-      let b = index-of.at(paar.at(1), default: none)
-      if a == none or b == none {
+      if type(paar) != array or paar.dedup().len() < 2 {
+        fail(
+          "typlace",
+          "sitzordnung",
+          "die Vorgabe `" + schluessel + "` erwartet eine Liste von Gruppen aus mindestens zwei Namen, bekam den Eintrag `" + repr(paar) + "` – zum Beispiel `" + schluessel + ": ((\"Max\", \"Moritz\"),)` (Komma nach der Klammer)",
+        )
+      }
+      let nummern = paar.map(n => index-of.at(n, default: none))
+      if none in nummern {
         fail(
           "typlace",
           "sitzordnung",
           "die Vorgabe `" + schluessel + "` nennt einen unbekannten Namen: " + paar.map(str).join(" / ") + " – Namen wie in der Wunschliste schreiben",
         )
       }
-      liste.at(a) = (liste.at(a) + (b,)).dedup()
-      liste.at(b) = (liste.at(b) + (a,)).dedup()
+      // Bei mehr als zwei Namen gilt die Vorgabe für jedes Paar der Gruppe
+      for a in nummern {
+        for b in nummern {
+          if a != b { liste.at(a) = (liste.at(a) + (b,)).dedup() }
+        }
+      }
     }
     liste
   }
@@ -376,8 +386,8 @@
 
   let zone = seats.at(p).zone
   let s-i = problem.students.at(i)
-  let wunsch-pos = s-i.position
-  let meidet = s-i.position-avoided
+  let wunsch-pos = s-i.at("position", default: (:))
+  let meidet = s-i.at("position-avoided", default: (:))
   for axis in ("depth", "side") {
     let hier = zone.at(axis)
     if wunsch-pos.at(axis, default: none) == hier { summe += g.position }
@@ -488,9 +498,13 @@
           unerfuellbar.push((name: problem.students.at(i).name, zone: gewuenscht))
         }
       }
-      pos-gesamt += s-i.at("position-avoided", default: (:)).at(axis, default: ()).len()
+      // Gemiedene Zonen („nicht vorne") sind Wünsche wie die anderen:
+      // eingehalten heißt erfüllt.
+      let gemieden = s-i.at("position-avoided", default: (:)).at(axis, default: ()).len()
+      pos-gesamt += gemieden
+      mit-pos += gemieden
     }
-    mit-pos += d.position
+    mit-pos += d.position - d.position-violated
     pos-verletzt-gesamt += d.position-violated
     hart-gesamt += d.constraints-violated
     punkte-pos += d.position-points

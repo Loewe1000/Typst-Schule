@@ -496,7 +496,7 @@
 /// - copies (int): so viele Sätze auf den Schnittbogen
 /// - first-copy (int): Buchstabe des ersten Satzes als Zahl (1 = A)
 /// - cut-marks (bool): Passermarken für Silhouette-Schneideplotter, Schnittdaten als `<cut-data>`
-/// - ..deprecated (arguments): fängt unbekannte Namen ab, nimmt nichts an
+/// - ..rest (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> content
 #let domino(
   pairs: (),
@@ -518,11 +518,11 @@
   copies: 1,
   first-copy: 1,
   cut-marks: false,
-  ..deprecated,
+  ..rest,
 ) = {
   let fn = "domino"
-  check-positional(pkg, fn, deprecated, hint: "die Paare stehen in `pairs: ((Aufgabe, Lösung), …)`")
-  check-named(pkg, fn, deprecated, allowed: ("pairs", "layout", "word", "loop", "start", "end", "tags", "seed", "color",
+  check-positional(pkg, fn, rest, hint: "die Paare stehen in `pairs: ((Aufgabe, Lösung), …)`")
+  check-named(pkg, fn, rest, allowed: ("pairs", "layout", "word", "loop", "start", "end", "tags", "seed", "color",
     "side", "title", "solution", "cards", "theme", "label-size", "back", "copies", "first-copy", "cut-marks"))
   check-type(pkg, fn, "pairs", pairs, array, example: "(([2 + 3], [5]), ([4 · 2], [8]))")
   for (k, p) in pairs.enumerate() {
@@ -541,6 +541,9 @@
   check-type(pkg, fn, "seed", seed, int, example: "7")
   check-type(pkg, fn, "color", color, (std.color, auto), example: "rgb(\"#dfe7fd\")")
   check-type(pkg, fn, "side", side, length, example: "3.5cm")
+  if side.em != 0 or side <= 0pt {
+    fail(pkg, fn, "`side: " + repr(side) + "` geht nicht – eine feste Länge größer als 0 angeben, zum Beispiel `3.5cm`")
+  }
   check-type(pkg, fn, "title", title, (content, str, none))
   check-type(pkg, fn, "solution", solution, bool)
   check-type(pkg, fn, "cards", cards, bool)
@@ -624,7 +627,20 @@
     std.layout(available => {
       // `layout` misst den ganzen Satzspiegel: Kopf und Fußnote abziehen.
       let head-h = measure(block(width: available.width, head[Lösung])).height + 5mm
-      let room-h = available.height - head-h - if letters != none { 1.3cm } else { 0.5cm }
+      // Lösungswort in Kästchen; was nicht in eine Zeile passt, bricht um.
+      let note = if letters != none {
+        let per-line = calc.max(1, calc.floor((available.width + 1mm) / 6.2mm))
+        let line-of(list) = box(baseline: 30%, stack(dir: ltr, spacing: 1mm, ..list.map(l => box(width: 5.2mm, height: 6mm,
+          stroke: 0.5pt + luma(45%), align(center + horizon, text(font: display-font(style), size: 11pt, weight: "semibold",
+            features: ("ss02",), l))))))
+        sheet-note(theme: style)[Lösungswort][
+          #if letters.list.len() <= per-line { line-of(letters.list) } else { letters.list.chunks(per-line).map(line-of).join(linebreak()) }
+          #h(0.8em) #text(fill: luma(40%), size: 9pt)[Rückseiten von oben nach unten]]
+      }
+      let note-h = if note == none { 0.5cm } else {
+        calc.max(1.3cm, measure(block(width: available.width, note)).height + 5mm)
+      }
+      let room-h = available.height - head-h - note-h
       let path = chain()
       let prep = prepare(path, none)
       let card(i, u, radius: 0pt) = domino-card(prep.halves.at(i), u, style, layout: layout, tint: tints.at(i),
@@ -659,13 +675,7 @@
           }
         }))
       }
-      if letters != none {
-        sheet-note(theme: style)[Lösungswort][
-          #box(baseline: 30%, stack(dir: ltr, spacing: 1mm, ..letters.list.map(l => box(width: 5.2mm, height: 6mm,
-            stroke: 0.5pt + luma(45%), align(center + horizon, text(font: display-font(style), size: 11pt, weight: "semibold",
-              features: ("ss02",), l))))))
-          #h(0.8em) #text(fill: luma(40%), size: 9pt)[Rückseiten von oben nach unten]]
-      }
+      note
     })
   }
 

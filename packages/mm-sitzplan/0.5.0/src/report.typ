@@ -95,11 +95,11 @@
 ///
 /// - plan (dictionary): Ergebnis von `sitzordnung()`.
 /// - details (bool): Tabelle je Schüler ausgeben.
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..rest (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> content
-#let seating-report(plan, details: true, ..deprecated) = {
-  check-positional("mm-sitzplan", "seating-report", deprecated, hint: "nur der Plan steht vorn – `details: false` benannt schreiben")
-  check-named("mm-sitzplan", "seating-report", deprecated, allowed: ("details",))
+#let seating-report(plan, details: true, ..rest) = {
+  check-positional("mm-sitzplan", "seating-report", rest, hint: "nur der Plan steht vorn – `details: false` benannt schreiben")
+  check-named("mm-sitzplan", "seating-report", rest, allowed: ("details",))
   check-type("mm-sitzplan", "seating-report", "plan", plan, dictionary, example: "sitzordnung(layout, wishes)")
   check-type("mm-sitzplan", "seating-report", "details", details, bool)
   let k = plan.problem

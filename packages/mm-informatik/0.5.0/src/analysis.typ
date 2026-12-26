@@ -17,14 +17,14 @@
 /// - `text`: der übergebene Text
 ///
 /// ```typ
-/// #let analysis = haeufigkeitsanalyse("Hallo Welt")
+/// #let analysis = frequency-analysis("Hallo Welt")
 /// #analysis.chart
 /// ```
 ///
 /// - text (str): Text, dessen Buchstaben gezählt werden
 /// -> dictionary
-#let haeufigkeitsanalyse(text) = {
-  check-type("mm-informatik", "haeufigkeitsanalyse", "text", text, str, example: "\"Hallo Welt\"")
+#let frequency-analysis(text) = {
+  check-type("mm-informatik", "frequency-analysis", "text", text, str, example: "\"Hallo Welt\"")
 
   let counts = (:)
   for char in "ABCDEFGHIJKLMNOPQRSTUVWXYZ".codepoints() {

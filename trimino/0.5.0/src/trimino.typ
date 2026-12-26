@@ -100,6 +100,9 @@
   check-type(pkg, fn, "seed", seed, int, example: "7")
   check-type(pkg, fn, "color", color, (std.color, auto), example: "rgb(\"#dfe7fd\")")
   check-type(pkg, fn, "side", side, length, example: "6cm")
+  if side.em != 0 or side <= 0pt {
+    fail(pkg, fn, "`side: " + repr(side) + "` geht nicht – eine feste Länge größer als 0 angeben, zum Beispiel `6cm`")
+  }
   check-type(pkg, fn, "title", title, (content, str, none))
   check-type(pkg, fn, "solution", solution, bool)
   check-type(pkg, fn, "cards", cards, bool)
@@ -126,6 +129,14 @@
   let n = pairs.len()
   let entry = if shape == auto {
     let matches = catalogue().filter(e => e.pairs == n)
+    if matches.len() == 0 {
+      let counts = catalogue().map(e => e.pairs).dedup().sorted()
+      let below = counts.filter(c => c < n)
+      let above = counts.filter(c => c > n)
+      fail(pkg, fn, "für " + str(n) + " Paare gibt es keine passende Form – möglich sind "
+        + (below.slice(-1) + above.slice(0, calc.min(1, above.len()))).map(str).join(" oder ")
+        + " Paare, oder ein Streifen mit `shape: \"strip\", shape-size: " + str(n + 1) + "`")
+    }
     matches.first()
   } else if shape-size == auto {
     let matches = catalogue().filter(e => e.shape == shape and e.pairs == n)

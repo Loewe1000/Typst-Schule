@@ -140,8 +140,50 @@
     },
   )
 
-  let p-colspan = if p-info.has-p { p-info.max-c - p-info.min-c + 1 } else { 0 }
-  let p-rowspan = if p-info.has-p { p-info.max-r - p-info.min-r + 1 } else { 0 }
+  // Rechtecke des Pults. Üblich ist ein Block über alle P. Lägen darin
+  // Sitzplätze, würden sie samt Namen verdeckt; dann wird das Pult in die
+  // Rechtecke zerlegt, die wirklich aus P bestehen.
+  let feld(r, c) = str(r) + "-" + str(c)
+  let ist-p(r, c) = rotated.at(r).at(c).at(0) == "pult"
+  let p-bloecke = ()
+  if p-info.has-p {
+    let verdeckt = range(p-info.min-r, p-info.max-r + 1).any(r => {
+      range(p-info.min-c, p-info.max-c + 1).any(c => rotated.at(r).at(c).at(0) == "platz")
+    })
+    if not verdeckt {
+      p-bloecke.push((
+        r: p-info.min-r,
+        c: p-info.min-c,
+        h: p-info.max-r - p-info.min-r + 1,
+        b: p-info.max-c - p-info.min-c + 1,
+        text: true,
+      ))
+    } else {
+      let fertig = (:)
+      for r in range(nrows) {
+        for c in range(ncols) {
+          if not ist-p(r, c) or feld(r, c) in fertig { continue }
+          let b = 1
+          while c + b < ncols and ist-p(r, c + b) and feld(r, c + b) not in fertig { b += 1 }
+          let h = 1
+          while r + h < nrows and range(c, c + b).all(x => ist-p(r + h, x) and feld(r + h, x) not in fertig) { h += 1 }
+          // Beschriftet wird je zusammenhängendem Pult nur das erste Rechteck
+          let nachbarn = range(c, c + b).map(x => (r - 1, x)) + range(r, r + h).map(y => (y, c - 1)) + range(r, r + h).map(y => (y, c + b))
+          p-bloecke.push((r: r, c: c, h: h, b: b, text: not nachbarn.any(n => feld(..n) in fertig)))
+          for y in range(r, r + h) {
+            for x in range(c, c + b) { fertig.insert(feld(y, x), true) }
+          }
+        }
+      }
+    }
+  }
+  // Zelle → Block; nur die linke obere Zelle zeichnet ihn
+  let p-zellen = (:)
+  for p in p-bloecke {
+    for y in range(p.r, p.r + p.h) {
+      for x in range(p.c, p.c + p.b) { p-zellen.insert(feld(y, x), p) }
+    }
+  }
 
   // ── Rasterzellen aufbauen ──────────────────────────────────────────
   // Zellen in Lesereihenfolge (zeilenweise); Positionen, die vom
@@ -154,9 +196,10 @@
       let name = entry.at(1)
       let nummer = entry.at(2)
 
-      // Liegt diese Zelle im P-Block?
-      let in-p-box = p-info.has-p and r >= p-info.min-r and r <= p-info.max-r and c >= p-info.min-c and c <= p-info.max-c
-      let is-p-origin = p-info.has-p and r == p-info.min-r and c == p-info.min-c
+      // Liegt diese Zelle in einem Pultblock?
+      let p = p-zellen.at(feld(r, c), default: none)
+      let in-p-box = p != none
+      let is-p-origin = in-p-box and p.r == r and p.c == c
 
       if in-p-box and not is-p-origin {
         // Von rowspan/colspan des P-Blocks abgedeckt → überspringen
@@ -164,13 +207,13 @@
       } else if is-p-origin {
         // P-Block emittieren
         a + (grid.cell(
-          colspan: p-colspan,
-          rowspan: p-rowspan,
+          colspan: p.b,
+          rowspan: p.h,
           fill: pult-farbe,
           stroke: 0.5pt + pult-farbe.darken(30%),
           align: center + horizon,
           inset: 3pt,
-          text(fill: white, weight: "bold", size: 0.85em, "Pult"),
+          if p.text { text(fill: white, weight: "bold", size: 0.85em, "Pult") },
         ),)
       } else if art == "platz" {
         a + (grid.cell(

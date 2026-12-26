@@ -11,7 +11,7 @@
 
 #import "internal/check.typ": fail, check-named, check-value, check-type, check-not-empty, check-positional
 #import "geometry.typ": analyze-layout
-#import "data.typ": check-entries, check-students, parse-students
+#import "data.typ": check-resolved, check-students, parse-students
 #import "wasm.typ": wasm-search
 #import "scoring.typ": (
   score-plan, build-problem, normalize-constraints, seat-of-students, student-score, default-weights,
@@ -473,6 +473,18 @@
       } else { "(\"Eva Lang\",)" })
     }
   }
+  for (name, wert, kleinster) in (("attempts", attempts, 1), ("max-steps", max-steps, 0), ("max-attempts", max-attempts, 1)) {
+    if wert != auto and wert < kleinster {
+      fail("typlace", fn, "`" + name + ": " + str(wert) + "` ist zu klein – mindestens " + str(kleinster) + " angeben oder weglassen")
+    }
+  }
+  for name in ("ranks", "tiers", "wish-count") {
+    let liste = weights.at(name, default: (1.0,))
+    check-type("typlace", fn, name, liste, array, example: "(1.0, 0.7, 0.45)")
+    if liste.len() == 0 or liste.any(x => type(x) not in (int, float)) {
+      fail("typlace", fn, "`" + name + "` erwartet eine Liste aus ein bis drei Zahlen, bekam `" + repr(liste) + "` – zum Beispiel `(1.0, 0.7, 0.45)`")
+    }
+  }
   let stufe = _budget.at(engine).at(quality)
   let anzahl-versuche = if attempts == auto { stufe.attempts } else { attempts }
   let grenze = if max-steps == auto { stufe.max-steps } else { max-steps }
@@ -483,9 +495,8 @@
   let data = if type(students) == dictionary and "students" in students {
     // Ergebnis von `wunschliste()` oder ein selbst gebautes Dictionary: die
     // Namen sind schon aufgelöst und bleiben, wie sie sind. Geprüft werden
-    // nur die Schlüssel und Zonenwerte, damit alte Namen nicht still
-    // übergangen werden.
-    check-entries(students, caller: fn)
+    // Schlüssel, Zonenwerte, Namen und Platzzahl.
+    check-resolved(students, seat-count: geometry.seats.len(), caller: fn)
   } else if type(students) == str or (type(students) == array and students.any(z => type(z) != dictionary)) {
     // Roher Text oder Zeilen aus `csv(...)`: erst einlesen, dann prüfen.
     // (Bis 0.0.2 scheiterten csv-Zeilen hier, obwohl sie dokumentiert waren.)
@@ -497,6 +508,18 @@
     )
   } else {
     check-students(students, seat-count: geometry.seats.len(), strict: strict, caller: fn)
+  }
+
+  // Das Plugin kennt je drei Werte für Rang, Stufe und Wunschzahl; ab dem
+  // vierten Wunsch gilt der dritte. Weicht ein weiterer Wert davon ab, würde
+  // nach anderen Gewichten gesucht als bewertet.
+  if engine == "wasm" and data.students.any(s => s.at("wishes", default: ()).len() > 3) {
+    for name in ("ranks", "tiers", "wish-count") {
+      let liste = weights.at(name, default: ())
+      if liste.len() > 3 and liste.slice(3).any(x => x != liste.at(2)) {
+        fail("typlace", fn, "`" + name + "` hat " + str(liste.len()) + " Werte, das Plugin rechnet mit höchstens drei – drei Werte angeben (der letzte gilt für alle weiteren Wünsche) oder `engine: \"typst\"` setzen")
+      }
+    }
   }
 
   // Vorrang: Hand-Liste plus alle, die in keinem Vorplan alle Wünsche hatten.

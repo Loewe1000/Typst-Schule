@@ -1,12 +1,9 @@
-// check.typ – gemeinsame Prüf- und Fehlermechanik der mm-Paketen (ab 0.5.0)
+// check.typ – gemeinsame Prüf- und Fehlermechanik der mm-Pakete (ab 0.5.0)
 //
-// QUELLE: .github/namen/check.typ. Jedes Paket führt eine wortgleiche Kopie
-// unter <paket>/0.5.0/src/internal/check.typ. Nie die Kopie ändern, sondern die
-// Quelle, und danach neu kopieren; .github/scripts/check-sync.sh prüft die
-// Gleichheit. Die Datei hat keine Importe und keinen State.
+// Jedes Paket führt eine wortgleiche Kopie dieser Datei unter
+// src/internal/check.typ. Die Datei hat keine Importe und keinen State.
 //
-// Regeln dazu: plan-0.4/konvention.md, Abschnitt 8 (Fehlermeldungen) und 9
-// (alte Namen). Jede Meldung hat die Form
+// Jede Meldung hat die Form
 //
 //     <paket>.<funktion>: <was falsch ist> – <Abhilfe>
 //
@@ -102,8 +99,7 @@
 //   #aufgabe(method: "PA")[…]             aufgaben.aufgabe: `method: "PA"` heißt jetzt `"pair"`
 //   #aufgabe[Titel][Rumpf]                aufgaben.aufgabe: 1 Positionsargument, erlaubt ist keines – Titel als …
 
-// Parameterwörter der Bausteine (konvention.md 2.1b, wortgleich mit
-// .github/namen/wortpaare.json). Für den Vorschlag bei deutschen Werten.
+// Parameterwörter der Bausteine. Für den Vorschlag bei deutschen Werten.
 #let word-pairs = (
   "arbeitsblatt": ("worksheet",),
   "arbeitsblatt-einzeln": ("worksheet",),

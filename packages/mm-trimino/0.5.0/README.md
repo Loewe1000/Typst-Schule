@@ -23,8 +23,8 @@ Kärtchen.
 
 | Funktion | Zweck |
 |---|---|
-| `trimino(pairs: (), shape: auto, shape-size: auto, distractors: (), seed: 1, side: 6cm, title: none, solution: true, cards: true, number: true, theme: auto, corners: true, label-size: auto, back: false, copies: 1, first-copy: 1, cut-marks: false)` | setzt Lösungsbild und Schnittbogen |
-| `domino(pairs: (), layout: "chain", word: auto, loop: false, start: [Start], end: [Ende], tags: none, seed: 1, side: 3.5cm, title: none, solution: true, cards: true, theme: auto, label-size: auto, back: false, copies: 1, first-copy: 1, cut-marks: false)` | setzt ein Domino als Kette (zufällige Treppe, Anlegerahmen) oder Stapel (Lösungswort auf der Rückseite) |
+| `trimino(pairs: (), shape: auto, shape-size: auto, distractors: (), color: auto, seed: 1, side: 6cm, title: none, solution: true, cards: true, number: true, theme: auto, corners: true, label-size: auto, back: false, copies: 1, first-copy: 1, cut-marks: false)` | setzt Lösungsbild und Schnittbogen |
+| `domino(pairs: (), layout: "chain", word: auto, loop: false, start: [Start], end: [Ende], tags: none, seed: 1, color: auto, side: 3.5cm, title: none, solution: true, cards: true, theme: auto, label-size: auto, back: false, copies: 1, first-copy: 1, cut-marks: false)` | setzt ein Domino als Kette (zufällige Treppe, Anlegerahmen) oder Stapel (Lösungswort auf der Rückseite) |
 | `trimino-cut-file(path)` | legt die Schnittvorlage als `.json` oder `.svg` in ein Bündel |
 | `trimino-shapes(count)` | listet die Formen für eine Zahl von Paaren |
 
@@ -52,7 +52,7 @@ Tinte zeichnen.
 | `"labor"` | technisch für MINT: Haarlinien, Messskalen, Fira Code für Nummern, Millimeterpapier auf der Rückseite |
 | `"kontur"` | plakativ: dicke schwarze Umrisse, harte Schatten in der Akzentfarbe, Futura-Versalien |
 
-`"bauhaus"` gibt es nicht mehr. Ein Dictionary ändert einzelne Schlüssel,
+Ein Dictionary ändert einzelne Schlüssel,
 mit `base` auch eines anderen Themes als `"riso"`; Werte dürfen Funktionen
 der Akzentfarbe sein: `theme: (base: "atlas", accent: rgb("#d4572a"))`.
 
@@ -63,7 +63,8 @@ Dokuments – Typst kann sie nicht abfragen), `fill`, `field`, `field-stroke`,
 `"dot"`, `"ticks"`, `none`), `label` (`"field"`, `"plain"`, `"pill"`,
 `"outline"`, `"tab"`), `tip`, `pips`, `wheel` (`auto`, `none` oder sechs
 Farben), `head`, `back-style`, `wordmark`, `divider`, `shadow`, `chrome`,
-`display`, `code`. Alle Schlüssel erklärt die Dokumentation.
+`display`, `code`. Die vollständige Liste nennt die
+Fehlermeldung zu einem unbekannten Schlüssel.
 
 Beschriftungen stehen standardmäßig in Fira Sans mit Fira Math (New Computer
 Modern nur mit `font: "klassisch"` oder wenn das Dokument sie setzt). Mathe

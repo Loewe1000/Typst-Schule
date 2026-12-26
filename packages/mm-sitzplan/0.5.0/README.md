@@ -5,7 +5,7 @@ Seating charts for classrooms, with an optimizer for the best seating order.
 Erstellt **Sitzpläne für Klassenräume** aus einem einfachen mehrzeiligen String –
 und sucht auf Wunsch die Sitzordnung, die am besten zu den Wünschen der Klasse passt.
 
-Bausteine heißen deutsch (`typlace`, `sitzordnung`, `wunschliste`), alles in den
+Bausteine heißen deutsch (`sitzplan`, `sitzordnung`, `wunschliste`), alles in den
 Klammern (Parameter, Schlüssel, Werte) ist englisch. Der Layout-String und die
 Wunschliste samt ihren Positionsangaben (`vorne`, `v`, `!mitte` …) sind Daten und
 bleiben deutsch.
@@ -16,9 +16,9 @@ bleiben deutsch.
 |---------|-----------|
 | `X` `x` `.` `_` | Freier Platz (unsichtbar) |
 | `T` | Ein Sitzplatz; über Kanten zusammenhängende `T` bilden automatisch einen Gruppentisch |
-| `1`–`9`, `a`–`z`, `A`–`Z` | Ein Sitzplatz mit ausdrücklicher Tischzugehörigkeit: gleiches Zeichen = gleicher Gruppentisch |
+| `0`–`9`, übrige Buchstaben | Ein Sitzplatz mit ausdrücklicher Tischzugehörigkeit: gleiches Zeichen = gleicher Gruppentisch (`A` und `a` sind zwei Tische) |
 | `o` `O` `#` | Tischfläche ohne Sitzplatz |
-| `P` | Teil des Lehrerpults – alle `P` werden zu **einem** Block zusammengefasst |
+| `P` `p` | Teil des Lehrerpults – alle `P` werden zu **einem** Block zusammengefasst, außer es lägen Sitzplätze darunter |
 
 Leerraum am Zeilenanfang und -ende wird ignoriert, eingerückte Strings sind also erlaubt.
 Zwischen den Sitzplätzen eines Gruppentisches wird die Tischfläche automatisch gezeichnet.
@@ -26,7 +26,7 @@ Zwischen den Sitzplätzen eines Gruppentisches wird die Tischfläche automatisch
 ## Sitzplan zeichnen
 
 ```typ
-#import "@preview/mm-sitzplan:0.5.0": typlace
+#import "@preview/mm-sitzplan:0.5.0": sitzplan
 
 #let layout = "
   .11..22.
@@ -39,7 +39,7 @@ Zwischen den Sitzplätzen eines Gruppentisches wird die Tischfläche automatisch
   ........
   ...PP..."
 
-#typlace(layout, names: ("Anna", "Ben", "Clara", "David", "Emil", "Eva"), number: true)
+#sitzplan(layout, names: ("Anna", "Ben", "Clara", "David", "Emil", "Eva"), number: true)
 ```
 
 ## Sitzordnung nach Schülerwünschen
@@ -65,20 +65,29 @@ David Kern|hinten rechts|
 - **ab Spalte 3** – beliebig viele Namen. Ein führendes `!` heißt „möchte **nicht**
   neben dieser Person sitzen“.
 
-Wunschnamen müssen nicht exakt geschrieben sein: Groß-/Kleinschreibung, eindeutige
-Vornamen und Abkürzungen wie `Clara W.` werden aufgelöst. Unbekannte Namen brechen
-mit einer Meldung ab (`strict: false` warnt stattdessen nur).
+Wunschnamen müssen nicht vollständig sein: Groß-/Kleinschreibung ist egal, ein
+Vorname genügt, wenn er nur einmal vorkommt, und Teile dürfen mit Punkt abgekürzt
+sein (`Clara W.`). Geraten wird nie: Passt ein Name auf kein Kind („Ben Müller“,
+wenn nur Ben Fischer in der Liste steht) oder auf mehrere, bricht das Paket mit
+einer Meldung ab, die die Kandidaten nennt. `strict: false` lässt solche Einträge
+weg und führt sie im Bericht unter den Hinweisen auf.
 
 ### 2. Plan berechnen
 
 ```typ
-#import "@preview/mm-sitzplan:0.5.0": seating-report, sitzordnung, typlace
+#import "@preview/mm-sitzplan:0.5.0": seating-report, sitzordnung, sitzplan
 
 #let layout = "
-  .11..22.
-  .11..22.
-  ........
-  ...PP..."
+  .11.22.
+  .11.22.
+  .......
+  .33.44.
+  .33.44.
+  .......
+  .55.66.
+  .55.66.
+  .......
+  ..PPP.."
 
 // Normalerweise liegt die Wunschliste als Datei vor: read("wuensche.csv")
 #let wuensche = "Name|Position|Wunsch|Wunsch|Wunsch
@@ -91,12 +100,14 @@ Emil Roth||Eva Lang|Max Klein"
 
 #let plan = sitzordnung(layout, wuensche, seed: 42, quality: "fast")
 
-#typlace(layout, names: plan.names)
+#sitzplan(layout, names: plan.names)
 #seating-report(plan)
 ```
 
-`read()` verträgt ungleich lange Zeilen; Typsts `csv(..., delimiter: "|")` verlangt
-in jeder Zeile gleich viele Spalten.
+Erkannt werden auch `;`, Tabulator und `,` als Trennzeichen sowie Felder in
+Anführungszeichen, wie sie Tabellenprogramme schreiben. `read()` verträgt ungleich
+lange Zeilen; Typsts `csv(..., delimiter: "|")` verlangt in jeder Zeile gleich viele
+Spalten.
 
 ### 3. Feste Vorgaben der Lehrkraft
 
@@ -109,9 +120,32 @@ in jeder Zeile gleich viele Spalten.
 ))
 ```
 
+Eine Gruppe in `apart` oder `together` darf mehr als zwei Namen haben, die Vorgabe
+gilt dann für jedes Paar darin. Die Namen stehen hier genau wie in der Liste.
+
 Vorgaben sind **hart**: der zurückgegebene Plan verletzt sie nie. Lassen sie sich
 nicht alle einhalten, bricht die Funktion mit einer Erklärung ab. Die Platznummern
-für `fixed` zeigt `typlace(..., number: true)` an.
+für `fixed` zeigt `sitzplan(..., number: true)` an.
+
+### 4. Reihum gerecht: Vorpläne und Vorrang
+
+`seating-report` legt das Ergebnis unsichtbar im Dokument ab (`seating-result`
+allein tut dasselbe ohne Bericht). Auf der Kommandozeile holt es dieser Befehl heraus:
+
+```bash
+typst eval 'query(<seating-result>).first().value' --in Plan-1.typ > Plan-1.json
+```
+
+Der nächste Plan liest die Datei; wer in keinem Vorplan alle Wünsche bekommen hat,
+bekommt diesmal Vorrang. Mit `priority` lassen sich Namen auch von Hand nennen:
+
+```typ no-run
+#let plan = sitzordnung(layout, read("wuensche.csv"),
+  previous: (json("Plan-1.json"),),
+  priority: ("Ida Berg",),
+  nobody-empty: true,   // lieber weitersuchen, als jemanden leer ausgehen zu lassen
+)
+```
 
 ## Wie bewertet wird
 
@@ -119,13 +153,19 @@ für `fixed` zeigt `typlace(..., number: true)` an.
 |---|---|
 | Wunschperson sitzt unmittelbar daneben, gegenüber oder über Eck | `adjacent: 1.0` |
 | Wunschperson am selben Gruppentisch, aber weiter weg | `table: 0.9` |
+| Zusatz, wenn nur ein Platz dazwischen liegt und `table` auf 0 steht | `near: 0.0` – aus |
 | 1., 2. und 3. Wunsch | `ranks: (1.0, 1.0, 1.0)` – gleichwertig |
 | 1., 2. und 3. *erfüllter* Wunsch eines Schülers | `tiers: (1.0, 0.7, 0.45)` – fallend |
 | Faktor nach Anzahl der *genannten* Namen | `wish-count: (1.0, 1.0, 1.0)` – aus |
 | Bonus dafür, überhaupt einen Wunsch erfüllt zu bekommen | `fairness: 2.0` |
+| Bonus, wenn ein Kind mit Vorrang *alle* Wünsche bekommt | `priority: 4.0` |
 | Abgelehnte Person am selben Tisch | `rejection: -2.0` |
 | Erfüllter Positionswunsch je Achse | `position: 0.5` |
 | Gemiedene Zone doch zugeteilt | `position-avoided: -0.5` |
+| Verletzte Vorgabe `apart`/`together` (wächst bei Bedarf mit) | `constraint: -1000.0` |
+
+`ranks`, `tiers` und `wish-count` haben je ein bis drei Werte; der letzte gilt für
+alle weiteren Wünsche. Nur `engine: "typst"` rechnet auch mit längeren Listen.
 
 Zwei Werte sorgen für eine gleichmäßige Verteilung. Der **Fairness-Bonus** greift
 an der Schwelle „mindestens ein Wunsch": ohne ihn bekämen wenige Schüler alle
@@ -141,10 +181,8 @@ Naheliegend wäre, zusätzlich Schüler zu bevorzugen, die **wenige Namen genann
 haben – wer nur einen nennt, hat schließlich keine zweite Chance. Dafür gibt es
 `wish-count`, standardmäßig aber ausgeschaltet: der Fairness-Bonus leistet das
 bereits, weil er je Schüler einmal gilt, unabhängig von der Länge seiner Liste.
-An einer echten Klasse gemessen bekam das einzige Kind mit nur einem Wunsch
-diesen in jeder Einstellung und bei jedem Seed, während `(1.3, 1.15, 1.0)` im
-Mittel anderthalb erfüllte Wünsche anderswo kostete. Einschalten mit
-`weights: (wish-count: (1.3, 1.15, 1.0))`.
+Einschalten mit `weights: (wish-count: (1.3, 1.15, 1.0))`.
+
 `seating-report` zeigt das Ergebnis als Kreuztabelle: eine Reihe je Anzahl
 *genannter* Wünsche, darin die Kinder nach Anzahl *erfüllter* Wünsche. So
 vermischen sich „drei von drei" und „einer von einem" nicht.
@@ -177,11 +215,8 @@ stimmt also unabhängig davon, wie viele Positionswünsche überhaupt vorliegen.
 Der Bericht weist über `statistics.wish-points` und
 `statistics.position-points` aus, wie es tatsächlich ausgegangen ist.
 
-Zur Größenordnung, gemessen an einer 28er-Klasse mit 72 Wünschen und 8
-Positionswünschen: `0%` → 61 Wünsche und 2 Positionen erfüllt, `20%` → 57 und 3,
-`50%` → 58 und 3. Viel mehr als 3 der 8 Positionswünsche sind nicht zu holen,
-weil eine Zone dem ganzen Gruppentisch gilt und damit unmittelbar gegen die
-Freundesgruppe steht.
+Oft sind nicht alle Positionswünsche zu holen: Eine Zone gilt dem ganzen
+Gruppentisch und steht damit unmittelbar gegen die Freundesgruppe.
 
 ## Rechenkern und WASM-Plugin
 
@@ -234,20 +269,21 @@ dem die Standardbibliothek für `wasm32` fehlt.
 
 | Name | Aufgabe |
 |---|---|
-| `typlace(layout, names: (), …)` | zeichnet den Sitzplan |
+| `sitzplan(layout, names: (), …)` | zeichnet den Sitzplan |
 | `sitzordnung(layout, students, …)` | sucht die Sitzordnung und liefert den Plan (`plan.names`, `plan.statistics`, …) |
 | `wunschliste(source, …)` | liest und prüft eine Wunschliste vorab |
 | `seating-report(plan)` | ausführlicher Bericht zu einem Plan |
 | `seating-summary(plan)` | eine Zeile Kennzahlen |
+| `seating-result(plan)` | legt das Ergebnis unsichtbar für den nächsten Plan ab |
 | `default-weights` | die Standardgewichte der Bewertung |
 
 ## Parameter
 
-### `typlace(layout, ...)`
+### `sitzplan(layout, ...)`
 
 | Parameter | Typ | Standard | Beschreibung |
 |-----------|-----|---------|--------------|
-| `names` | `array` | `()` | Namen, zeilenweise auf die Sitzplätze verteilt |
+| `names` | `array` | `()` | Namen, zeilenweise auf die Sitzplätze verteilt; mehr Namen als Plätze sind ein Fehler |
 | `cell-width` / `cell-height` | `length` | `2cm` / `1.2cm` | Größe einer Zelle |
 | `seat-fill` | `color` | hellblau | Füllfarbe der Sitzplätze |
 | `desk-fill` | `color` | braun | Füllfarbe des Pults |
@@ -268,10 +304,14 @@ dem die Standardbibliothek für `wasm32` fehlt.
 | `attempts` / `max-steps` | `auto`/`int` | `auto` | Überschreiben `quality` |
 | `front` | `auto`/`str` | `auto` | Vorderseite (`"top"`, `"bottom"`, `"left"`, `"right"`); sonst aus der Pultlage bestimmt |
 | `perspective` | `str` | `"student"` | Links/rechts aus Schüler- (`"student"`) oder Plansicht (`"plan"`) |
-| `strict` | `bool` | `true` | Bei unbekannten Namen abbrechen |
+| `priority` | `array` | `()` | Namen, die diesmal möglichst alle Wünsche bekommen sollen |
+| `previous` | `array` | `()` | Ergebnisse früherer Pläne (`json(...)`), daraus folgt der Vorrang |
+| `nobody-empty` | `bool` | `false` | Weitersuchen, bis jeder mindestens einen Wunsch hat |
+| `max-attempts` | `auto`/`int` | `auto` | Obergrenze dafür, sonst zwanzigmal `attempts` |
+| `strict` | `bool` | `true` | Bei unbekannten oder mehrdeutigen Namen abbrechen |
 | `duration` | `none`/`str` | `none` | Rechenzeit als Text für den Bericht |
 
-Rückgabe u. a.: `names` (direkt an `typlace` weiterreichen), `points`, `statistics`,
+Rückgabe u. a.: `names` (direkt an `sitzplan` weiterreichen), `points`, `statistics`,
 `details`, `notes`, `geometry`, `problem`.
 
 ### `wunschliste(source, ...)`
@@ -282,23 +322,20 @@ Rückgabe u. a.: `names` (direkt an `typlace` weiterreichen), `points`, `statist
 | `header-row` | `auto`/`bool` | `auto` | Erste Zeile überspringen; `auto` erkennt eine Kopfzeile an „Name" |
 | `seat-count` | `none`/`int` | `none` | Anzahl Sitzplätze zur Gegenprüfung |
 | `max-wishes` | `int` | `3` | Wünsche je Schüler; überzählige werden verworfen |
-| `strict` | `bool` | `true` | Bei unbekannten Namen abbrechen |
+| `strict` | `bool` | `true` | Bei unbekannten oder mehrdeutigen Namen abbrechen |
 
 Rückgabe: `(students:, notes:)`; je Schüler `name`, `position: (depth:, side:)`,
 `position-avoided`, `wishes`, `rejections`. Die Zonen heißen dort `"front"`,
 `"middle"`, `"back"`, `"left"`, `"right"`.
 
-## Umstieg von älteren Versionen
-
-Dieses Paket übernimmt die Namen der Version 0.5.0 von `typlace`. Alte Namen werden nicht still
-angenommen; das Paket bricht mit einer Meldung ab, die den neuen Namen nennt
-(``mm-sitzplan.typlace: `namen` heißt jetzt `names` ``). Strenger als früher:
-`rotation` ist ein Winkel (`90deg` statt `90`), `names` muss eine Liste sein,
-und falsche Typen werden gemeldet statt still übergangen.
-
 ## Hinweise
 
 - Gleicher `seed` ergibt immer denselben Plan.
+- Die Zonen `vorne`/`mitte`/`hinten` und `links`/`mitte`/`rechts` gelten für den
+  **Gruppentisch als Ganzes**, nicht für einzelne Sitzreihen.
+- Links und rechts sind aus Schülersicht gemeint (Blick nach vorne).
+- Bei nur zwei Tischreihen gibt es kein „mitte“; solche Wünsche weist der Bericht
+  als nicht erfüllbar aus.
 
 ### Seed oder Budget?
 
@@ -320,11 +357,6 @@ nebeneinanderzulegen.
 
 Die Versuche einzeln neu zu seeden bringt übrigens nichts: der Zufallsstrom läuft
 ohnehin durch alle Versuche hindurch, jeder bekommt also frische Zahlen.
-- Die Zonen `vorne`/`mitte`/`hinten` und `links`/`mitte`/`rechts` gelten für den
-  **Gruppentisch als Ganzes**, nicht für einzelne Sitzreihen.
-- Links und rechts sind aus Schülersicht gemeint (Blick nach vorne).
-- Bei nur zwei Tischreihen gibt es kein „mitte“; solche Wünsche weist der Bericht
-  als nicht erfüllbar aus.
 
 ## Lizenz
 

@@ -34,16 +34,8 @@
   }
 }
 
-// Meldet alt und neu zugleich (`keyword` neben `key`).
-#let check-keyword(function, key, named) = {
-  if key != none and "keyword" in named {
-    fail("mm-informatik", function, "`keyword` (alt) und `key` (neu) zugleich – nur `key` schreiben")
-  }
-}
-
 // Liefert den Text, das einzige Positionsargument einer Chiffre. Fehlt er,
-// liegt meist die alte Aufrufform `chiffre(…)("abc")` vor: `remedy` nennt die
-// neue.
+// nennt `remedy` die richtige Aufrufform.
 #let read-text(function, positional, remedy, example) = {
   if positional.len() == 0 {
     fail("mm-informatik", function, "der Text fehlt – " + remedy)
@@ -117,15 +109,12 @@
 ///
 /// - key (int, str): Pflicht. Verschiebung (`3`) oder Schlüsselwort (`"GEHEIM"`)
 /// - inverse (bool): entschlüsseln statt verschlüsseln
-/// - ..args (arguments): genau ein Positionsargument: der Text (`str`), mit `inverse: true` der Geheimtext. Alte Namen werden hier abgefangen.
+/// - ..args (arguments): genau ein Positionsargument: der Text (`str`), mit `inverse: true` der Geheimtext. Unbekannte Namen werden hier abgefangen.
 /// -> str
 #let caesar(key: none, inverse: false, ..args) = {
   check-positional("mm-informatik", "caesar", args, max: 1,
     hint: "entschlüsseln mit `inverse: true` – `caesar(\"KDOOR\", key: 3, inverse: true)` schreiben")
-  check-keyword("caesar", key, args.named())
   check-named("mm-informatik", "caesar", args,
-    renamed: (keyword: "key"),
-    removed: (advanced: "`caesar(text, key: …)` liefert den Text direkt, die Tabelle setzt `caesar-table(key: …)`"),
     allowed: ("key", "inverse"))
   let shown = if type(key) in (int, str) { show-value(key) } else { "3" }
   let text = read-text("caesar", args.pos(),
@@ -150,14 +139,12 @@
 /// ```
 ///
 /// - key (int, str): Pflicht. Verschiebung oder Schlüsselwort wie bei `caesar`
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..rest (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> content
-#let caesar-table(key: none, ..deprecated) = {
-  check-positional("mm-informatik", "caesar-table", deprecated,
+#let caesar-table(key: none, ..rest) = {
+  check-positional("mm-informatik", "caesar-table", rest,
     hint: "den Schlüssel benannt schreiben – `caesar-table(key: 3)`")
-  check-keyword("caesar-table", key, deprecated.named())
-  check-named("mm-informatik", "caesar-table", deprecated,
-    renamed: (keyword: "key"),
+  check-named("mm-informatik", "caesar-table", rest,
     allowed: ("key",))
   check-key("caesar-table", key, (int, str), "caesar-table(key: 3)")
 
@@ -188,15 +175,12 @@
 ///
 /// - key (str): Pflicht. Schlüsselwort mit mindestens einem Buchstaben
 /// - inverse (bool): entschlüsseln statt verschlüsseln
-/// - ..args (arguments): genau ein Positionsargument: der Text (`str`), mit `inverse: true` der Geheimtext. Alte Namen werden hier abgefangen.
+/// - ..args (arguments): genau ein Positionsargument: der Text (`str`), mit `inverse: true` der Geheimtext. Unbekannte Namen werden hier abgefangen.
 /// -> str
 #let vigenere(key: none, inverse: false, ..args) = {
   check-positional("mm-informatik", "vigenere", args, max: 1,
     hint: "erst der Text, dann der Schlüssel – `vigenere(\"HALLO\", key: \"LEMON\")` schreiben, zum Entschlüsseln `inverse: true`")
-  check-keyword("vigenere", key, args.named())
   check-named("mm-informatik", "vigenere", args,
-    renamed: (keyword: "key"),
-    removed: (advanced: "`vigenere(text, key: …)` liefert den Text direkt"),
     allowed: ("key", "inverse"))
   let shown = if type(key) == str { show-value(key) } else { "\"LEMON\"" }
   let text = read-text("vigenere", args.pos(),
@@ -240,13 +224,12 @@
 /// #atbash("HALLO") // "SZOOL"
 /// ```
 ///
-/// - ..args (arguments): genau ein Positionsargument: der Text (`str`), Klartext oder Geheimtext. Alte Namen werden hier abgefangen.
+/// - ..args (arguments): genau ein Positionsargument: der Text (`str`), Klartext oder Geheimtext. Unbekannte Namen werden hier abgefangen.
 /// -> str
 #let atbash(..args) = {
   check-positional("mm-informatik", "atbash", args, max: 1,
     hint: "Atbash ist selbstinvers – nur den Text übergeben, `atbash(\"HALLO\")`")
   check-named("mm-informatik", "atbash", args,
-    removed: (advanced: "`atbash(text)` liefert den Text direkt"),
     allowed: ())
   let text = read-text("atbash", args.pos(),
     "`atbash(\"abc\")` schreiben; als Funktion weitergeben heißt `atbash` ohne Klammern",
@@ -263,17 +246,18 @@
 /// #rot13("Hallo") // "Unyyb"
 /// ```
 ///
-/// - ..args (arguments): genau ein Positionsargument: der Text (`str`), Klartext oder Geheimtext. Alte Namen werden hier abgefangen.
+/// - ..args (arguments): genau ein Positionsargument: der Text (`str`), Klartext oder Geheimtext. Unbekannte Namen werden hier abgefangen.
 /// -> str
 #let rot13(..args) = {
   check-positional("mm-informatik", "rot13", args, max: 1,
     hint: "ROT13 ist selbstinvers – das zweite Argument löschen, `rot13(\"Unyyb\")`")
-  check-named("mm-informatik", "rot13", args,
-    removed: (
-      key: "die Verschiebung ist immer 13; für andere Schlüssel `caesar(text, key: …)` schreiben",
-      inverse: "ROT13 ist selbstinvers, `rot13(text)` entschlüsselt auch",
-    ),
-    allowed: ())
+  if "key" in args.named() {
+    fail("mm-informatik", "rot13", "die Verschiebung ist immer 13, `key` geht nicht – für andere Schlüssel `caesar(text, key: …)` schreiben")
+  }
+  if "inverse" in args.named() {
+    fail("mm-informatik", "rot13", "ROT13 ist selbstinvers, `inverse` geht nicht – `rot13(text)` entschlüsselt auch")
+  }
+  check-named("mm-informatik", "rot13", args, allowed: ())
   let text = read-text("rot13", args.pos(),
     "`rot13(\"abc\")` schreiben; die Schlüsseltabelle setzt `caesar-table(key: 13)`",
     "\"Hallo\"")

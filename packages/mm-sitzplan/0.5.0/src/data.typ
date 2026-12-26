@@ -25,16 +25,6 @@
 
 #import "internal/check.typ": fail, check-named, check-value, check-type, check-positional
 
-// Neue Namen, die ausdrücklich gesetzt wurden (Wert weicht von der Vorgabe
-// ab), zusammen mit dem Sink: so meldet `check-named` „alt und neu zugleich".
-#let _gesetzt(deprecated, paare) = {
-  let d = deprecated.named()
-  for (name, paar) in paare {
-    if paar.at(0) != paar.at(1) { d.insert(name, paar.at(0)) }
-  }
-  d
-}
-
 #let _positionen = (
   // Tiefe: Abstand zur Tafel
   "v": (axis: "depth", value: "front"),
@@ -84,6 +74,35 @@
   beste
 }
 
+/// Zerlegt eine Zeile in Felder. Felder in Anführungszeichen, wie sie
+/// Tabellenprogramme schreiben (`"Weiß, Clara"`), bleiben ganz.
+#let _felder(row, delimiter) = {
+  if "\"" not in row or delimiter.clusters().len() != 1 { return row.split(delimiter) }
+  let felder = ()
+  let feld = ""
+  let offen = false
+  let zeichen = row.clusters()
+  let i = 0
+  while i < zeichen.len() {
+    let c = zeichen.at(i)
+    if offen {
+      if c != "\"" { feld += c } else if zeichen.at(i + 1, default: none) == "\"" {
+        feld += c
+        i += 1
+      } else { offen = false }
+    } else if c == "\"" and feld.trim() == "" {
+      feld = ""
+      offen = true
+    } else if c == delimiter {
+      felder.push(feld)
+      feld = ""
+    } else { feld += c }
+    i += 1
+  }
+  // Nicht geschlossen: kein CSV-Feld, das Zeichen gehört zum Text
+  if offen { row.split(delimiter) } else { felder + (feld,) }
+}
+
 /// Liest eine Wunschliste ein, ohne die Namen zu prüfen.
 ///
 /// - source (str, array): Entweder ein mehrzeiliger String oder das
@@ -104,7 +123,7 @@
       .map(z => z.trim())
       .filter(z => z != "" and not z.starts-with("//") and not z.starts-with("#"))
     let character = if delimiter == auto { _trenner-erkennen(rows) } else { delimiter }
-    rows.map(z => z.split(character))
+    rows.map(z => _felder(z, character))
   } else if type(source) == array {
     source.map(z => {
       if type(z) == array { z } else if type(z) == dictionary { z.values() } else { (str(z),) }
@@ -151,7 +170,8 @@
 
     if z.len() > 1 and _norm(z.at(1)) != "" {
       let roh = _norm(z.at(1))
-      let teile = roh.split(regex("[,;/]|\\s+")).filter(t => t != "")
+      // „mitte quer" ist eine Angabe, kein Paar aus Tiefe und Unbekanntem
+      let teile = roh.replace(regex("(?i)mitte\\s+quer"), "mitte-quer").split(regex("[,;/]|\\s+")).filter(t => t != "")
 
       // Bindestrich-Schreibweisen wie „vorne-rechts" oder „v-r" auftrennen.
       // Der Bindestrich ist kein allgemeiner Trenner, weil `mitte-quer` und
@@ -247,28 +267,60 @@
 
 // ── Prüfen und Namen auflösen ──────────────────────────────────────
 
-/// Sucht zu einem geschriebenen Namen den passenden Klassenlisten-Eintrag.
-/// Reihenfolge: exakt (unabhängig von Groß-/Kleinschreibung), dann
-/// eindeutiger Präfix, dann eindeutiger Vorname.
+/// Passen ein geschriebener Namensteil und ein Teil aus der Klassenliste
+/// zusammen? Gleich oder abgekürzt: `W.` und der einzelne Buchstabe `W`
+/// stehen für jeden Teil, der so beginnt.
+#let _teil-passt(a, b) = {
+  let kurz(t) = t.ends-with(".") or t.clusters().len() == 1
+  let stamm(t) = t.trim(".", at: end)
+  if a == b { return true }
+  if kurz(a) and stamm(a) != "" and b.starts-with(stamm(a)) { return true }
+  kurz(b) and stamm(b) != "" and a.starts-with(stamm(b))
+}
+
+#let _teile(name) = _key(name).replace(",", " ").split(" ").filter(t => t != "")
+
+/// Sucht zu einem geschriebenen Namen die passenden Einträge der
+/// Klassenliste: genau einer = gefunden, keiner = unbekannt, mehrere =
+/// mehrdeutig. Es zählt nur, was wirklich passt: der ganze Name (unabhängig
+/// von Groß-/Kleinschreibung), sonst jeder geschriebene Teil in derselben
+/// Reihenfolge, beginnend beim ersten. „Anna" findet also „Anna Meier",
+/// „Clara W." findet „Clara Weiß"; „Ben Müller" findet nie „Ben Fischer".
 #let _aufloesen(geschrieben, names) = {
   let k = _key(geschrieben)
   let exakt = names.filter(n => _key(n) == k)
-  if exakt.len() == 1 { return exakt.first() }
+  if exakt.len() > 0 { return exakt }
 
-  let praefix = names.filter(n => _key(n).starts-with(k) or k.starts-with(_key(n)))
-  if praefix.len() == 1 { return praefix.first() }
+  let teile = _teile(geschrieben)
+  if teile.len() == 0 { return () }
+  names.filter(n => {
+    let t = _teile(n)
+    if t.len() == 0 or not _teil-passt(teile.first(), t.first()) { return false }
+    let i = 1
+    for x in teile.slice(1) {
+      while i < t.len() and not _teil-passt(x, t.at(i)) { i += 1 }
+      if i >= t.len() { return false }
+      i += 1
+    }
+    true
+  })
+}
 
-  let vorname = k.split(" ").at(0)
-  let treffer = names.filter(n => _key(n).split(" ").at(0) == vorname)
-  if treffer.len() == 1 { return treffer.first() }
-
-  none
+/// Hinweis auf ähnliche Namen für die Meldung „steht nicht in der Liste".
+#let _aehnlich(geschrieben, names) = {
+  let k = _key(geschrieben)
+  let teile = _teile(geschrieben)
+  if teile.len() == 0 { return "" }
+  let nah = names.filter(n => {
+    let a = _key(n)
+    a.starts-with(k) or k.starts-with(a) or teile.first() in _teile(n)
+  })
+  if nah.len() == 0 { "" } else { ", ähnlich: " + nah.slice(0, calc.min(3, nah.len())).join(", ") }
 }
 
 /// Prüft Aufbau und Namen einer Wunschliste, ohne sie zu verändern: die
 /// Schlüssel des Dictionaries (`students`, `notes`), die Schlüssel jedes
-/// Eintrags und die Zonenwerte. Alte deutsche Namen (`wuensche`, `tiefe`,
-/// `"vorne"`) würden sonst still übergangen.
+/// Eintrags und die Zonenwerte. Tippfehler würden sonst still übergangen.
 ///
 /// Liefert `(students:, notes:)` mit genau den übergebenen Einträgen.
 ///
@@ -283,7 +335,6 @@
       caller,
       data,
       what: "Schlüssel",
-      renamed: (schueler: "students", hinweise: "notes"),
       allowed: ("students", "notes"),
     )
     if "students" not in data {
@@ -302,7 +353,6 @@
       caller,
       s,
       what: "Schlüssel",
-      renamed: (wuensche: "wishes", ablehnungen: "rejections", "position-meidet": "position-avoided"),
       allowed: ("name", "position", "position-avoided", "wishes", "rejections"),
     )
     if "name" not in s {
@@ -321,23 +371,57 @@
         caller,
         zonen,
         what: "Schlüssel",
-        renamed: (tiefe: "depth", seite: "side"),
         allowed: ("depth", "side"),
       )
-      for (achse, erlaubt, alt) in (
-        ("depth", ("front", "middle", "back"), (vorne: "front", mitte: "middle", hinten: "back")),
-        ("side", ("left", "middle", "right"), (links: "left", mitte: "middle", rechts: "right")),
+      for (achse, erlaubt) in (
+        ("depth", ("front", "middle", "back")),
+        ("side", ("left", "middle", "right")),
       ) {
         let eintrag = zonen.at(achse, default: none)
         let werte = if schluessel == "position" { (eintrag,) } else if eintrag == none { () } else { eintrag }
         for w in werte {
-          check-value("mm-sitzplan", caller, achse, w, if schluessel == "position" { (none,) } else { () } + erlaubt, renamed: alt)
+          check-value("mm-sitzplan", caller, achse, w, if schluessel == "position" { (none,) } else { () } + erlaubt)
         }
       }
     }
   }
 
   (students: eingang, notes: notes)
+}
+
+/// Prüft eine fertige Liste (Dictionary mit `students`), deren Namen schon
+/// aufgelöst sind: keine doppelten Namen, jeder genannte Name steht in der
+/// Liste, genug Sitzplätze. Verändert nichts.
+#let check-resolved(data, seat-count: none, caller: "sitzordnung") = {
+  let geprueft = check-entries(data, caller: caller)
+  let names = geprueft.students.map(s => s.name)
+  let doppelt = names.filter(n => names.filter(m => m == n).len() > 1).dedup()
+  if doppelt.len() > 0 {
+    fail(
+      "mm-sitzplan",
+      caller,
+      "doppelte Namen in der Wunschliste: " + doppelt.join(", ") + " – durch Nachnamen oder Anfangsbuchstaben eindeutig machen",
+    )
+  }
+  for s in geprueft.students {
+    for w in s.at("wishes", default: ()) + s.at("rejections", default: ()) {
+      if w not in names {
+        fail(
+          "mm-sitzplan",
+          caller,
+          "der Eintrag von " + s.name + " nennt „" + str(w) + "“, der Name steht nicht in der Liste – die Wunschliste mit `wunschliste(...)` einlesen oder den Namen genau wie in der Liste schreiben",
+        )
+      }
+    }
+  }
+  if seat-count != none and names.len() > seat-count {
+    fail(
+      "mm-sitzplan",
+      caller,
+      str(names.len()) + " Schüler, aber nur " + str(seat-count) + " Sitzplätze im Layout – Plätze im Layout ergänzen oder die Wunschliste kürzen",
+    )
+  }
+  geprueft
 }
 
 /// Prüft die eingelesenen Schülerdaten und löst alle Wunsch- und
@@ -387,6 +471,7 @@
   }
 
   let unbekannt = ()
+  let mehrdeutig = ()
   let students = ()
 
   // Closures dürfen in Typst keine äußeren Variablen ändern, deshalb gibt
@@ -394,24 +479,31 @@
   let loese(liste, kind, eigener-name) = {
     let ergebnis = ()
     let fehlt = ()
+    let mehrdeutig = ()
     let meldungen = ()
     for w in liste {
-      let treffer = _aufloesen(w, names)
+      let passend = _aufloesen(w, names)
+      if passend.len() > 1 {
+        mehrdeutig.push("„" + w + "“ (" + kind + " von " + eigener-name + ") passt auf " + passend.join(" und "))
+        continue
+      }
+      let treffer = passend.at(0, default: none)
       if treffer == none {
-        fehlt.push("„" + w + "“ (" + kind + " von " + eigener-name + ")")
+        fehlt.push("„" + w + "“ (" + kind + " von " + eigener-name + _aehnlich(w, names.filter(n => n != eigener-name)) + ")")
       } else if _key(treffer) == _key(eigener-name) {
         meldungen.push(eigener-name + ": Selbstnennung „" + w + "“ wurde entfernt.")
       } else if treffer not in ergebnis {
         ergebnis.push(treffer)
       }
     }
-    (liste: ergebnis, unbekannt: fehlt, notes: meldungen)
+    (liste: ergebnis, unbekannt: fehlt, mehrdeutig: mehrdeutig, notes: meldungen)
   }
 
   for s in eingang {
     let w-roh = loese(s.at("wishes", default: ()), "Wunsch", s.name)
     let a-roh = loese(s.at("rejections", default: ()), "Ablehnung", s.name)
     unbekannt += w-roh.unbekannt + a-roh.unbekannt
+    mehrdeutig += w-roh.mehrdeutig + a-roh.mehrdeutig
     notes += w-roh.notes + a-roh.notes
 
     let wishes = w-roh.liste
@@ -439,20 +531,22 @@
     ))
   }
 
-  if unbekannt.len() > 0 {
-    let text = "mm-sitzplan: Diese Namen stehen nicht in der Klassenliste: " + unbekannt.join("; ") + "."
-    if strict {
-      fail(
-        "mm-sitzplan",
-        caller,
-        "diese Namen stehen nicht in der Klassenliste: "
-          + unbekannt.join("; ")
-          + " – Schreibweise angleichen oder `strict: false` setzen",
-      )
-    } else {
-      notes.push(text + " Sie wurden ignoriert.")
-    }
+  // Unbekannte und mehrdeutige Namen nie raten, sondern melden
+  let maengel = ()
+  if unbekannt.len() > 0 { maengel.push("diese Namen stehen nicht in der Klassenliste: " + unbekannt.join("; ")) }
+  if mehrdeutig.len() > 0 { maengel.push("diese Namen sind nicht eindeutig: " + mehrdeutig.join("; ")) }
+  if strict and maengel.len() > 0 {
+    fail(
+      "mm-sitzplan",
+      caller,
+      maengel.join("; ")
+        + " – "
+        + if mehrdeutig.len() > 0 { "Namen ausschreiben" } else { "Schreibweise angleichen" }
+        + " oder `strict: false` setzen",
+    )
   }
+  for m in maengel { notes.push("mm-sitzplan: " + upper(m.first()) + m.slice(1) + ". Sie wurden ignoriert.") }
+
 
   (students: students, notes: notes)
 }
@@ -479,7 +573,7 @@
 /// - seat-count (int, none): Anzahl verfügbarer Sitzplätze zur Gegenprüfung.
 /// - max-wishes (int): Wünsche je Schüler; überzählige werden verworfen.
 /// - strict (bool): Bei unbekannten Namen abbrechen statt nur zu warnen.
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..rest (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
 #let wunschliste(
   source,
@@ -488,31 +582,18 @@
   seat-count: none,
   max-wishes: 3,
   strict: true,
-  ..deprecated,
+  ..rest,
 ) = {
   check-positional(
     "mm-sitzplan",
     "wunschliste",
-    deprecated,
+    rest,
     hint: "nur die Wunschliste steht vorn – alles andere benannt schreiben (`delimiter: \";\"`)",
   )
   check-named(
     "mm-sitzplan",
     "wunschliste",
-    _gesetzt(deprecated, (
-      delimiter: (delimiter, auto),
-      header-row: (header-row, auto),
-      seat-count: (seat-count, none),
-      max-wishes: (max-wishes, 3),
-      strict: (strict, true),
-    )),
-    renamed: (
-      trenner: "delimiter",
-      kopfzeile: "header-row",
-      plaetze: "seat-count",
-      max-wuensche: "max-wishes",
-      streng: "strict",
-    ),
+    rest,
     allowed: ("delimiter", "header-row", "seat-count", "max-wishes", "strict"),
   )
   check-type("mm-sitzplan", "wunschliste", "source", source, (str, array), example: "read(\"wuensche.csv\")")
@@ -521,6 +602,9 @@
   check-type("mm-sitzplan", "wunschliste", "seat-count", seat-count, (int, none), example: "30")
   check-type("mm-sitzplan", "wunschliste", "max-wishes", max-wishes, int, example: "3")
   check-type("mm-sitzplan", "wunschliste", "strict", strict, bool)
+  if max-wishes < 0 {
+    fail("mm-sitzplan", "wunschliste", "`max-wishes: " + str(max-wishes) + "` ist negativ – `0` oder mehr angeben")
+  }
   check-students(
     parse-students(source, delimiter: delimiter, header-row: header-row),
     seat-count: seat-count,

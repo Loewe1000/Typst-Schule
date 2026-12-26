@@ -46,7 +46,7 @@
 /// - pairs (array): Paare `(Aufgabe, Lösung)`, jeweils Inhalt oder Text
 /// - shape (str, auto): `"triangle"`, `"hexagon"`, `"star"`, `"rhombus"`, `"trapezoid"`, `"strip"`; `auto` wählt nach der Zahl der Paare
 /// - shape-size (int, array, auto): Größe der Form: Kärtchen je Seite, bei `"rhombus"` `(Breite, Höhe)`, bei `"trapezoid"` `(Seite, abgeschnittene Spitze)`, bei `"strip"` die Zahl der Kärtchen
-/// - distractors (array): Ablenker für die Außenkanten, damit Randkärtchen nicht auffallen
+/// - distractors (array): Ablenker für die Außenkanten, damit Randkärtchen nicht auffallen; höchstens so viele, wie die Form Außenkanten hat
 /// - color (color, auto): Farbe aller Kärtchen; `auto` überlässt sie dem Theme (bei `"riso"` ein Pastellton für den ganzen Satz, der mit `seed` wechselt)
 /// - seed (int): Startwert für das Mischen; gleiche Zahl, gleiches Spiel
 /// - side (length): Kantenlänge eines Kärtchens auf dem Schnittbogen
@@ -54,14 +54,14 @@
 /// - solution (bool): Lösungsbild setzen
 /// - cards (bool): Schnittbogen setzen
 /// - number (bool): Kärtchennummer in der Mitte des Lösungsbilds; auf dem Schnittbogen steht keine, weil ihre Ausrichtung die Lage des Kärtchens verraten würde
-/// - theme (str, dictionary, auto): Gestaltung: `"riso"` (Pastell, weiße Felder, Drachen; Standard bei `auto`), `"klar"` (schwarz-weiß, kopierfest), `"leiste"` (violette Leiste an den Kanten), passend zu `mm-arbeitsblatt` `"atlas"` (Schulbuch, getönt), `"skizze"` (verspielt, Unterstufe), `"labor"` (technisch, MINT), `"kontur"` (plakativ); ein Dictionary ändert einzelne Schlüssel von `"riso"` oder, mit `base: "atlas"`, eines anderen Themes (alle Schlüssel in der Dokumentation)
+/// - theme (str, dictionary, auto): Gestaltung: `"riso"` (Pastell, weiße Felder, Drachen; Standard bei `auto`), `"klar"` (schwarz-weiß, kopierfest), `"leiste"` (violette Leiste an den Kanten), passend zu `mm-arbeitsblatt` `"atlas"` (Schulbuch, getönt), `"skizze"` (verspielt, Unterstufe), `"labor"` (technisch, MINT), `"kontur"` (plakativ); ein Dictionary ändert einzelne Schlüssel von `"riso"` oder, mit `base: "atlas"`, eines anderen Themes (Schlüssel im README)
 /// - label-size (length, auto): Schriftgröße der Beschriftungen auf dem Schnittbogen; `auto` macht sie so groß, wie der Platz an den Kanten erlaubt (alle gleich groß, nur sehr lange einzeln kleiner)
 /// - corners (bool, str): `true` Eckmarken (Theme-Schlüssel `corner-mark`: Drachen, die im Lösungsbild Sterne ergeben, Bögen oder Kreissektoren, die sich zu Kreisen schließen, flache Dreiecke oder Messskalen); `"wheel"` Eckspitzen zur Selbstkontrolle: sechs Farben, auf Wunsch mit 1–6 Würfelaugen; richtig gelegt kommt an keiner Ecke eine Farbe doppelt vor (Form und Augen über die Theme-Schlüssel `tip` und `pips`); `false` keine
 /// - back (bool, content, str): hinter jeden Schnittbogen eine Rückseite zum beidseitigen Druck an der langen Kante (die Plätze sind dafür gespiegelt); `true` schreibt „TRIMINO“ und den Titel auf jedes Kärtchen, ein Inhalt ersetzt den Titel unter „TRIMINO“, etwa `[*Prozentrechnung*\ Grundaufgaben]`
 /// - first-copy (int): Buchstabe des ersten Satzes als Zahl (1 = A, 3 = C), damit mehrere gedruckte Bögen verschiedene Sätze tragen
 /// - copies (int): so viele Sätze Kärtchen auf den Schnittbogen, etwa für zwei Gruppen; jeder Satz neu gemischt; auf der Rückseite trägt jedes Kärtchen Satzbuchstabe und Nummer (A1–A12, B1–B12, …)
-/// - cut-marks (bool): Passermarken für Silhouette-Schneideplotter auf jeden Schnittbogen; die Schnittlinien stehen dann als `metadata` mit dem Label `<cut-data>` im Dokument (`typst query datei.typ "<cut-data>"`)
-/// - ..deprecated (arguments): fängt unbekannte Namen ab, nimmt nichts an
+/// - cut-marks (bool): Passermarken für Silhouette-Schneideplotter auf jeden Schnittbogen; die Schnittlinien stehen dann als `metadata` mit dem Label `<cut-data>` im Dokument (`typst eval 'query(<cut-data>).map(m => m.value)' --in datei.typ`)
+/// - ..rest (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> content
 #let trimino(
   pairs: (),
@@ -82,11 +82,11 @@
   copies: 1,
   first-copy: 1,
   cut-marks: false,
-  ..deprecated,
+  ..rest,
 ) = {
   let fn = "trimino"
-  check-positional(pkg, fn, deprecated, hint: "die Paare stehen in `pairs: ((Aufgabe, Lösung), …)`")
-  check-named(pkg, fn, deprecated, allowed: ("pairs", "shape", "shape-size", "distractors", "seed", "color",
+  check-positional(pkg, fn, rest, hint: "die Paare stehen in `pairs: ((Aufgabe, Lösung), …)`")
+  check-named(pkg, fn, rest, allowed: ("pairs", "shape", "shape-size", "distractors", "seed", "color",
     "side", "title", "solution", "cards", "number", "theme", "corners", "label-size", "back", "copies", "first-copy", "cut-marks"))
   check-type(pkg, fn, "pairs", pairs, array, example: "(([2 + 3], [5]), ([4 · 2], [8]))")
   for (k, p) in pairs.enumerate() {
@@ -100,6 +100,9 @@
   check-type(pkg, fn, "seed", seed, int, example: "7")
   check-type(pkg, fn, "color", color, (std.color, auto), example: "rgb(\"#dfe7fd\")")
   check-type(pkg, fn, "side", side, length, example: "6cm")
+  if side.em != 0 or side <= 0pt {
+    fail(pkg, fn, "`side: " + repr(side) + "` geht nicht – eine feste Länge größer als 0 angeben, zum Beispiel `6cm`")
+  }
   check-type(pkg, fn, "title", title, (content, str, none))
   check-type(pkg, fn, "solution", solution, bool)
   check-type(pkg, fn, "cards", cards, bool)
@@ -126,6 +129,14 @@
   let n = pairs.len()
   let entry = if shape == auto {
     let matches = catalogue().filter(e => e.pairs == n)
+    if matches.len() == 0 {
+      let counts = catalogue().map(e => e.pairs).dedup().sorted()
+      let below = counts.filter(c => c < n)
+      let above = counts.filter(c => c > n)
+      fail(pkg, fn, "für " + str(n) + " Paare gibt es keine passende Form – möglich sind "
+        + (below.slice(-1) + above.slice(0, calc.min(1, above.len()))).map(str).join(" oder ")
+        + " Paare, oder ein Streifen mit `shape: \"strip\", shape-size: " + str(n + 1) + "`")
+    }
     matches.first()
   } else if shape-size == auto {
     let matches = catalogue().filter(e => e.shape == shape and e.pairs == n)
@@ -149,6 +160,11 @@
       + " Paare – Paare ergänzen oder streichen, oder `shape: auto`")
   }
   let triangles = shape-triangles(entry.shape, entry.shape-size)
+  let outer = edges(triangles).outer.len()
+  if distractors.len() > outer {
+    fail(pkg, fn, "`distractors` hat " + str(distractors.len()) + " Einträge, die Form hat aber nur "
+      + str(outer) + " Außenkanten – " + str(distractors.len() - outer) + " streichen")
+  }
   let (labels, state) = fill-edges(triangles, pairs, distractors, seed)
   if corners == "wheel" and style.wheel == none and not style.pips {
     fail(pkg, fn, "`corners: \"wheel\"` mit grauen Spitzen (`wheel: none`) braucht Augen – `pips: true` setzen oder ein farbiges Theme wählen")
@@ -384,7 +400,7 @@
 /// Gehört auf die oberste Ebene eines Bündels, neben `document(…)`, und
 /// liest die Schnittdaten, die `trimino(cut-marks: true)` dort hinterlegt.
 /// Die Endung von `path` bestimmt das Format: `.json` schreibt die Daten
-/// wie `typst query`, `.svg` je Schnittbogen ein Blatt mit Passermarken
+/// wie sie unter `<cut-data>` stehen, `.svg` je Schnittbogen ein Blatt mit Passermarken
 /// (schwarz) und Schnittlinien (rot, `#ff0000`); bei mehreren Bögen erhalten
 /// die Dateien `-1`, `-2`, … vor der Endung.
 ///

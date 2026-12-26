@@ -151,7 +151,8 @@
 
     if z.len() > 1 and _norm(z.at(1)) != "" {
       let roh = _norm(z.at(1))
-      let teile = roh.split(regex("[,;/]|\\s+")).filter(t => t != "")
+      // „mitte quer" ist eine Angabe, kein Paar aus Tiefe und Unbekanntem
+      let teile = roh.replace(regex("(?i)mitte\\s+quer"), "mitte-quer").split(regex("[,;/]|\\s+")).filter(t => t != "")
 
       // Bindestrich-Schreibweisen wie „vorne-rechts" oder „v-r" auftrennen.
       // Der Bindestrich ist kein allgemeiner Trenner, weil `mitte-quer` und
@@ -247,22 +248,55 @@
 
 // ── Prüfen und Namen auflösen ──────────────────────────────────────
 
-/// Sucht zu einem geschriebenen Namen den passenden Klassenlisten-Eintrag.
-/// Reihenfolge: exakt (unabhängig von Groß-/Kleinschreibung), dann
-/// eindeutiger Präfix, dann eindeutiger Vorname.
+/// Passen ein geschriebener Namensteil und ein Teil aus der Klassenliste
+/// zusammen? Gleich oder abgekürzt: `W.` und der einzelne Buchstabe `W`
+/// stehen für jeden Teil, der so beginnt.
+#let _teil-passt(a, b) = {
+  let kurz(t) = t.ends-with(".") or t.clusters().len() == 1
+  let stamm(t) = t.trim(".", at: end)
+  if a == b { return true }
+  if kurz(a) and stamm(a) != "" and b.starts-with(stamm(a)) { return true }
+  kurz(b) and stamm(b) != "" and a.starts-with(stamm(b))
+}
+
+#let _teile(name) = _key(name).replace(",", " ").split(" ").filter(t => t != "")
+
+/// Sucht zu einem geschriebenen Namen die passenden Einträge der
+/// Klassenliste: genau einer = gefunden, keiner = unbekannt, mehrere =
+/// mehrdeutig. Es zählt nur, was wirklich passt: der ganze Name (unabhängig
+/// von Groß-/Kleinschreibung), sonst jeder geschriebene Teil in derselben
+/// Reihenfolge, beginnend beim ersten. „Anna" findet also „Anna Meier",
+/// „Clara W." findet „Clara Weiß"; „Ben Müller" findet nie „Ben Fischer".
 #let _aufloesen(geschrieben, names) = {
   let k = _key(geschrieben)
   let exakt = names.filter(n => _key(n) == k)
-  if exakt.len() == 1 { return exakt.first() }
+  if exakt.len() > 0 { return exakt }
 
-  let praefix = names.filter(n => _key(n).starts-with(k) or k.starts-with(_key(n)))
-  if praefix.len() == 1 { return praefix.first() }
+  let teile = _teile(geschrieben)
+  if teile.len() == 0 { return () }
+  names.filter(n => {
+    let t = _teile(n)
+    if t.len() == 0 or not _teil-passt(teile.first(), t.first()) { return false }
+    let i = 1
+    for x in teile.slice(1) {
+      while i < t.len() and not _teil-passt(x, t.at(i)) { i += 1 }
+      if i >= t.len() { return false }
+      i += 1
+    }
+    true
+  })
+}
 
-  let vorname = k.split(" ").at(0)
-  let treffer = names.filter(n => _key(n).split(" ").at(0) == vorname)
-  if treffer.len() == 1 { return treffer.first() }
-
-  none
+/// Hinweis auf ähnliche Namen für die Meldung „steht nicht in der Liste".
+#let _aehnlich(geschrieben, names) = {
+  let k = _key(geschrieben)
+  let teile = _teile(geschrieben)
+  if teile.len() == 0 { return "" }
+  let nah = names.filter(n => {
+    let a = _key(n)
+    a.starts-with(k) or k.starts-with(a) or teile.first() in _teile(n)
+  })
+  if nah.len() == 0 { "" } else { ", ähnlich: " + nah.slice(0, calc.min(3, nah.len())).join(", ") }
 }
 
 /// Prüft Aufbau und Namen einer Wunschliste, ohne sie zu verändern: die
@@ -340,6 +374,41 @@
   (students: eingang, notes: notes)
 }
 
+/// Prüft eine fertige Liste (Dictionary mit `students`), deren Namen schon
+/// aufgelöst sind: keine doppelten Namen, jeder genannte Name steht in der
+/// Liste, genug Sitzplätze. Verändert nichts.
+#let check-resolved(data, seat-count: none, caller: "sitzordnung") = {
+  let geprueft = check-entries(data, caller: caller)
+  let names = geprueft.students.map(s => s.name)
+  let doppelt = names.filter(n => names.filter(m => m == n).len() > 1).dedup()
+  if doppelt.len() > 0 {
+    fail(
+      "typlace",
+      caller,
+      "doppelte Namen in der Wunschliste: " + doppelt.join(", ") + " – durch Nachnamen oder Anfangsbuchstaben eindeutig machen",
+    )
+  }
+  for s in geprueft.students {
+    for w in s.at("wishes", default: ()) + s.at("rejections", default: ()) {
+      if w not in names {
+        fail(
+          "typlace",
+          caller,
+          "der Eintrag von " + s.name + " nennt „" + str(w) + "“, der Name steht nicht in der Liste – die Wunschliste mit `wunschliste(...)` einlesen oder den Namen genau wie in der Liste schreiben",
+        )
+      }
+    }
+  }
+  if seat-count != none and names.len() > seat-count {
+    fail(
+      "typlace",
+      caller,
+      str(names.len()) + " Schüler, aber nur " + str(seat-count) + " Sitzplätze im Layout – Plätze im Layout ergänzen oder die Wunschliste kürzen",
+    )
+  }
+  geprueft
+}
+
 /// Prüft die eingelesenen Schülerdaten und löst alle Wunsch- und
 /// Ablehnungsnamen gegen die Klassenliste auf.
 ///
@@ -387,6 +456,7 @@
   }
 
   let unbekannt = ()
+  let mehrdeutig = ()
   let students = ()
 
   // Closures dürfen in Typst keine äußeren Variablen ändern, deshalb gibt
@@ -394,24 +464,31 @@
   let loese(liste, kind, eigener-name) = {
     let ergebnis = ()
     let fehlt = ()
+    let mehrdeutig = ()
     let meldungen = ()
     for w in liste {
-      let treffer = _aufloesen(w, names)
+      let passend = _aufloesen(w, names)
+      if passend.len() > 1 {
+        mehrdeutig.push("„" + w + "“ (" + kind + " von " + eigener-name + ") passt auf " + passend.join(" und "))
+        continue
+      }
+      let treffer = passend.at(0, default: none)
       if treffer == none {
-        fehlt.push("„" + w + "“ (" + kind + " von " + eigener-name + ")")
+        fehlt.push("„" + w + "“ (" + kind + " von " + eigener-name + _aehnlich(w, names.filter(n => n != eigener-name)) + ")")
       } else if _key(treffer) == _key(eigener-name) {
         meldungen.push(eigener-name + ": Selbstnennung „" + w + "“ wurde entfernt.")
       } else if treffer not in ergebnis {
         ergebnis.push(treffer)
       }
     }
-    (liste: ergebnis, unbekannt: fehlt, notes: meldungen)
+    (liste: ergebnis, unbekannt: fehlt, mehrdeutig: mehrdeutig, notes: meldungen)
   }
 
   for s in eingang {
     let w-roh = loese(s.at("wishes", default: ()), "Wunsch", s.name)
     let a-roh = loese(s.at("rejections", default: ()), "Ablehnung", s.name)
     unbekannt += w-roh.unbekannt + a-roh.unbekannt
+    mehrdeutig += w-roh.mehrdeutig + a-roh.mehrdeutig
     notes += w-roh.notes + a-roh.notes
 
     let wishes = w-roh.liste
@@ -439,20 +516,22 @@
     ))
   }
 
-  if unbekannt.len() > 0 {
-    let text = "typlace: Diese Namen stehen nicht in der Klassenliste: " + unbekannt.join("; ") + "."
-    if strict {
-      fail(
-        "typlace",
-        caller,
-        "diese Namen stehen nicht in der Klassenliste: "
-          + unbekannt.join("; ")
-          + " – Schreibweise angleichen oder `strict: false` setzen",
-      )
-    } else {
-      notes.push(text + " Sie wurden ignoriert.")
-    }
+  // Unbekannte und mehrdeutige Namen nie raten, sondern melden
+  let maengel = ()
+  if unbekannt.len() > 0 { maengel.push("diese Namen stehen nicht in der Klassenliste: " + unbekannt.join("; ")) }
+  if mehrdeutig.len() > 0 { maengel.push("diese Namen sind nicht eindeutig: " + mehrdeutig.join("; ")) }
+  if strict and maengel.len() > 0 {
+    fail(
+      "typlace",
+      caller,
+      maengel.join("; ")
+        + " – "
+        + if mehrdeutig.len() > 0 { "Namen ausschreiben" } else { "Schreibweise angleichen" }
+        + " oder `strict: false` setzen",
+    )
   }
+  for m in maengel { notes.push("typlace: " + upper(m.first()) + m.slice(1) + ". Sie wurden ignoriert.") }
+
 
   (students: students, notes: notes)
 }

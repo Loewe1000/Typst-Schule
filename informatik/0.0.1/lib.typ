@@ -3,7 +3,8 @@
 
 // Konvertiert eine Binärzahl (als String oder Zahl) zu Dezimal
 #let bin2dec(zahl) = {
-  let binary = str(zahl)
+  // Leerzeichen zwischen Vierergruppen zählen nicht als Stelle
+  let binary = str(zahl).replace(regex("\\s"), "")
   let ergebnis = 0
 
   for (i, bit) in binary.codepoints().enumerate() {
@@ -282,7 +283,7 @@
 //   v.keyword
 #let vigenere(keyword, advanced: false) = {
   let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-  let clean-keyword = upper(keyword).codepoints().filter(c => c.match(regex("[A-Z]")) != none).join("")
+  let clean-keyword = upper(keyword).codepoints().filter(c => c.match(regex("[A-Z]")) != none).join("", default: "")
 
   if clean-keyword.len() == 0 {
     panic("Schlüsselwort muss mindestens einen Buchstaben enthalten!")
@@ -363,7 +364,7 @@
 
 // Hilfsfunktion: Text in Blöcke aufteilen
 #let text-to-blocks(text, block-size: 5) = {
-  let clean = text.codepoints().filter(c => c.match(regex("[A-Za-z]")) != none).join("")
+  let clean = text.codepoints().filter(c => c.match(regex("[A-Za-z]")) != none).join("", default: "")
   let blocks = ()
   let current = ""
 

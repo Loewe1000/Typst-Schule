@@ -3,11 +3,23 @@
 
 #let hex-digits = "0123456789ABCDEF"
 
+#let too-large(function, value) = fail("mm-informatik", function,
+  "`" + show-value(value) + "` ist zu groß – höchstens `9223372036854775807` (63 Binärziffern) geht")
+
 // Liest eine nicht negative Dezimalzahl aus int, float oder str.
 #let read-decimal(function, value) = {
   check-type("mm-informatik", function, "value", value, (int, float, str), example: "42")
   if type(value) == str and value.match(regex("^[+-]?[0-9]+$")) == none {
     fail("mm-informatik", function, "`" + show-value(value) + "` ist keine Dezimalzahl – eine ganze Zahl schreiben, zum Beispiel `42`")
+  }
+  if type(value) == float and (value.is-nan() or value.is-infinite()) {
+    fail("mm-informatik", function, "`" + show-value(value) + "` ist keine Dezimalzahl – eine ganze Zahl schreiben, zum Beispiel `42`")
+  }
+  if type(value) == float and value >= 9223372036854775807.0 { too-large(function, value) }
+  if type(value) == str {
+    let digits = value.trim(regex("[+-]"), at: start).trim("0", at: start)
+    // Gleich lange Ziffernfolgen ordnet der Textvergleich wie die Zahlen.
+    if digits.len() > 19 or (digits.len() == 19 and digits > "9223372036854775807") { too-large(function, value) }
   }
   let number = int(value)
   if number < 0 {
@@ -32,6 +44,7 @@
   if digits.match(regex("^[01]*$")) == none {
     fail("mm-informatik", "bin-to-dec", "`" + show-value(value) + "` ist keine Binärzahl – nur die Ziffern `0` und `1` schreiben")
   }
+  if digits.trim("0", at: start).len() > 63 { too-large("bin-to-dec", value) }
   let result = 0
   for (i, bit) in digits.codepoints().enumerate() {
     if bit == "1" {
@@ -78,6 +91,10 @@
   let digits = upper(str(value))
   if digits.match(regex("^[0-9A-F]*$")) == none {
     fail("mm-informatik", "hex-to-dec", "`" + show-value(value) + "` ist keine Hexadezimalzahl – nur die Ziffern `0` bis `9` und `A` bis `F` schreiben")
+  }
+  let significant = digits.trim("0", at: start)
+  if significant.len() > 16 or (significant.len() == 16 and significant.first() not in "01234567") {
+    too-large("hex-to-dec", value)
   }
   let result = 0
   for char in digits.codepoints() {

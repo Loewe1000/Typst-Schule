@@ -17,7 +17,7 @@
 // erwartet: H1 3 1 33 26
 // erwartet: H2 Hallo Welt
 // nicht: heißt jetzt
-#import "@preview/mm-informatik:0.5.0": caesar, caesar-table, vigenere, atbash, rot13, haeufigkeitsanalyse
+#import "@preview/mm-informatik:0.5.0": caesar, caesar-table, vigenere, atbash, rot13, frequency-analysis
 
 C1 #caesar("Hallo Welt, 123!", key: 3)
 
@@ -45,7 +45,7 @@ A1 #atbash("Hallo Welt 42")
 
 A2 #atbash(atbash("Hallo Welt 42"))
 
-#let analysis = haeufigkeitsanalyse("Hallo Welt")
+#let analysis = frequency-analysis("Hallo Welt")
 H1 #analysis.counts.L #analysis.counts.at("O") #calc.round(analysis.frequencies.L) #analysis.items.len()
 
 H2 #analysis.text
