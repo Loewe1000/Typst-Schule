@@ -2,7 +2,7 @@
 
 *Lay out dense cheat sheets as grids of topic boxes.*
 
-Mit `mm-spickzettel` setzen Sie Übersichten, Merkblätter und Spickzettel als dichtes Raster aus Themenboxen: ein dunkelgrauer Reiter mit dem Titel, darunter Zellen mit hellgrauer Überschriftenleiste, dünne schwarze Linien dazwischen. Jede Zelle ist so hoch wie ihr Inhalt, eine Zelle darf mit `1fr` den Rest füllen, und hat sie mehr Platz als nötig, steht ihr Inhalt senkrecht **mittig**. So passt eine ganze Unterrichtsreihe auf ein A3-Blatt, ohne dass leere Streifen am unteren Zellenrand hängen.
+Mit `mm-spickzettel` setzen Sie Übersichten, Merkblätter und Spickzettel als dichtes Raster aus Themenboxen: ein dunkler Reiter mit dem Titel, darunter Zellen mit heller Überschriftenleiste, feine graue Linien dazwischen. Fünf Themen und ein Schwarz-Weiß-Modus ändern das Aussehen, ohne dass Sie den Inhalt anfassen. Jede Zelle ist so hoch wie ihr Inhalt, eine Zelle darf mit `1fr` den Rest füllen, und hat sie mehr Platz als nötig, steht ihr Inhalt senkrecht **mittig**. So passt eine ganze Unterrichtsreihe auf ein A3-Blatt, ohne dass leere Streifen am unteren Zellenrand hängen.
 
 Aus **einem** Quelltext entstehen drei Fassungen: das volle Blatt für die Lehrkraft, ein Lückenblatt (einzelne Stellen sind verdeckt, an ihrer Stelle steht eine Linie) und ein leeres Blatt, das nur das Gerüst zeigt. Gedacht ist das Paket für Lehrkräfte, die ihr Material in Typst setzen.
 
