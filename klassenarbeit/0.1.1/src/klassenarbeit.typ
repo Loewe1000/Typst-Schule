@@ -1,5 +1,15 @@
 #import "@schule/arbeitsblatt:0.2.4": *
 
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
+
 #let __s_punkte = state("punkte", "keine")
 
 /// Creates a new klassenarbeit (class test/exam)
@@ -59,6 +69,11 @@
   ..args,
   body,
 ) = {
+  let title = _titel-inline(title)
+  let subtitle = _titel-inline(subtitle)
+  let class = _titel-inline(class)
+  let date = _titel-inline(date)
+  let teacher = _titel-inline(teacher)
   set page(
     footer: if page-numbering {
       [

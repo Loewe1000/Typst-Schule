@@ -4,7 +4,7 @@ Write worksheets with tasks, solutions, themes and variants.
 
 Vorlage für Arbeitsblätter im Unterricht: Kopfzeile, Aufgaben mit Lösungen, Material und Punkten, Lücken, Kästen, neun Themes und mehrere Fassungen (Druck, Bildschirm, Lösung) aus einer Quelle.
 
-Das Paket hängt von drei Schwesterpaketen ab und reicht deren Bausteine weiter: `mm-aufgaben` (`aufgabe`, `teilaufgabe`, `loesung`, `erwartung` …), `mm-raster` (`kariert`, `liniert`) und `mm-luecken` (`insert-a-word`, `iaword`). Fachbausteine (Mathematik, Physik, Informatik, Operatoren, Energie) werden nicht mehr mitgeliefert, siehe unten.
+Das Paket hängt von drei Schwesterpaketen ab und reicht deren Bausteine weiter: `mm-aufgaben` (`aufgabe`, `teilaufgabe`, `loesung`, `erwartung` …), `mm-raster` (`kariert`, `liniert`) und `mm-luecken` (`insert-a-word`, `iaword`). Fachbausteine (Mathematik, Physik, Informatik, Energie) werden nicht mehr mitgeliefert, siehe unten.
 
 ## Verwendung
 
@@ -20,11 +20,11 @@ Das Paket hängt von drei Schwesterpaketen ab und reicht deren Bausteine weiter:
   variants: ("print", "digital", "solutions"),
 )
 
-#memo[Zur nächstkleineren Einheit multiplizierst du mit der Umrechnungszahl.]
+#memo[Wird die Einheit kleiner, multiplizierst du mit der Umrechnungszahl.]
 
 #aufgabe(title: [Längen umrechnen], method: "pair")[
-  + $4 "m" =$ #luecke[400] cm #erwartung(1)[400 cm]
-  + $3 "km" =$ #luecke[3000] m #loesung[3000 m]
+  + $4 "m" =$ #luecke[400] cm #erwartung(1)[400 cm] #loesung[400 cm]
+  + $3 "km" =$ #luecke[3000] m #erwartung(1)[3000 m] #loesung[3000 m]
   #workspace[#kariert(4)]
 ]
 ```
@@ -39,7 +39,11 @@ Die Bausteine heißen deutsch (`arbeitsblatt`, `aufgabe`, `teilaufgabe`, `loesun
 
 ## Themes
 
-`theme: auto` (Vorgabe) setzt die klassische Darstellung. Eingebaut sind `"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"` und `"siegel"`; die Fachfarbe kommt aus dem Klassenkürzel (`"MA-05"` blau, `"PH-09"` orange …) oder aus `accent:`. `"siegel"` bleibt bei seinem Siegelrot, nur `accent:` ändert es.
+`theme: auto` (Vorgabe) setzt die klassische Darstellung. Eingebaut sind `"klar"`, `"atlas"`, `"skizze"`, `"labor"`, `"kontur"`, `"leiste"`, `"riso"`, `"bauhaus"` und `"siegel"`; die Fachfarbe kommt aus dem Klassenkürzel (`"MA-05"` blau, `"PH-09"` orange …) oder aus `accent:`. `"siegel"` bleibt bei seinem Siegelrot, nur `accent:` ändert es; unter dem Titel steht dort der Titel in Caesar-Verschlüsselung.
+
+![Die neun Themes im Vergleich](assets/themes.png)
+
+Steht ein Titel mit Zahl davor (`[2. Übungsblatt]`), bleibt er Text. Im Blatt werden Aufzählungen (`+`, `1.`) zu Teilaufgaben, nicht aber in Kästen, Material und Kopfzeile; in Tabellenzellen gilt das nur für `+`.
 
 ## Schriften
 
@@ -68,8 +72,7 @@ Frühere Versionen (als `arbeitsblatt`) reichten die Bausteine weiterer Pakete m
 |---|---|
 | `graphen`, `kreisdiagramm`, `steckbrief`, `geogebra-algebra`, `geogebra-cell` | `@preview/mm-mathe:0.5.0` |
 | `berechnung`, `constants`, `datensatz`, `messdaten`, `messwerttabelle`, `schaltkreis`, `lineare-regression`, `quadratische-regression`, `polynom-regression`, `potenz-regression`, `exponentielle-regression`, `wurzel-regression` | `@preview/mm-physik:0.5.0` |
-| `ascii-table`, `atbash`, `caesar`, `vigenere`, `rot13`, `bin-to-dec`, `dec-to-bin`, `dec-to-hex`, `hex-to-dec`, `haeufigkeitsanalyse`, `text-to-blocks` | `@preview/mm-informatik:0.5.0` |
-| `operator`, `operatoren-liste` | `@preview/mm-operatoren:0.5.0` |
+| `ascii-table`, `atbash`, `caesar`, `vigenere`, `rot13`, `bin-to-dec`, `dec-to-bin`, `dec-to-hex`, `hex-to-dec`, `frequency-analysis` (früher `haeufigkeitsanalyse`), `text-to-blocks` | `@preview/mm-informatik:0.5.0` |
 | `energy-sketch` | `mm-energie` (noch nicht veröffentlicht) |
 
 ```typ
@@ -83,11 +86,15 @@ Frühere Versionen (als `arbeitsblatt`) reichten die Bausteine weiterer Pakete m
 ]
 ```
 
-Aus `mm-arbeitsblatt` kommen weiter `canvas`, `draw`, `plot`, `qty`, `num`, `unit`, `stickybox` und `fa-icon`; andere Fremdpakete (cetz, gentle-clues, codly …) importierst du selbst.
+Aus `mm-arbeitsblatt` kommen weiter `canvas`, `draw`, `plot`, `qty`, `num`, `unit`, `stickybox` und `fa-icon` (braucht die Schrift Font Awesome; die Symbole der Kästen kommen ohne sie aus); andere Fremdpakete (cetz, gentle-clues, codly …) importierst du selbst.
+
+## Größen und Einheiten
+
+`#qty[9.81][m/s^2]` und `#unit("km/h")` setzen den Bruch mit `per:` als Bruchstrich (`"fraction"`), Schrägstrich (`"symbol"`) oder Hochzahl (`"power"`). Was keine bekannte Einheit ist, steht als Text hinter der Zahl: `#qty("24", "Stück")`.
 
 ## Umstieg von älteren Versionen
 
-Alte Namen und Werte brechen mit einer Meldung ab, die den neuen Namen nennt (``mm-arbeitsblatt.arbeitsblatt: `loesungen` heißt jetzt `solutions` ``).
+Alte Parameter und Werte brechen mit einer Meldung ab, die den neuen Namen nennt (``mm-arbeitsblatt.arbeitsblatt: `loesungen` heißt jetzt `solutions` ``).
 
 ## Lizenz
 

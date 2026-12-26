@@ -5,17 +5,16 @@
 // `arbeitsblatt` ruft sie mit der Fachfarbe (oder dem Parameter `accent:`) und
 // dem Klassenkürzel auf. Alle Einträge sind optional – fehlt einer, gilt die
 // klassische Darstellung. Schlüssel und Hook-Signaturen stehen am Kopf von
-// internal.typ (Abschnitt 3) und im Handbuch, Abschnitt „Themes".
+// internal.typ (Abschnitt 3).
 //
 // Wiedererkennung: Alle Themes teilen dieselben Bausteine – Fachfarbe,
 // Kopfzeile „Fach · Klasse" über dem Titel, Klassenkürzel oben rechts,
 // Seitenzahl unten außen und Aufgabennummer jeweils als gefüllte Marke in der
 // Fachfarbe, Lösungen immer grün. Jedes Theme zeichnet sie auf seine Art.
 
-#import "@preview/fontawesome:0.6.0": fa-icon
 #import "@preview/mm-aufgaben:0.5.0" as aufgaben
 #import "internal.typ": (
-  badge, callout-style, class-accent, copyright-code, outside-aligned, palette, parse-class, plain-text, shadow-block,
+  badge, icon, callout-style, class-accent, copyright-code, outside-aligned, palette, parse-class, plain-text, shadow-block,
   shadow-box, side-margins, solution-inline, subject-accents, subject-line, subject-names,
 )
 
@@ -62,6 +61,7 @@
     footer: (duplex: true) => outside-aligned(duplex: duplex, n => tile(str(n), size: 9pt)),
     task-marker: task-number => move(dy: -0.64em, tile(str(task-number), size: 1.2em)),
     task-marker-width: 2.65em,
+    task-icon-fill: sheet-accent,
     task: (marker: none, title: none, icons: (), points: none, large: true) => {
       set par(justify: false)
       let head-size = if large { 1.2em } else { 1.05em }
@@ -96,7 +96,7 @@
       let style = callout-style(kind, worksheet-accent: sheet-accent, accent: accent)
       let heading = if title != none {
         block(below: 0.6em, sticky: true, text(0.85em, weight: 700, fill: style.accent.darken(10%), {
-          fa-icon(style.icon-name, solid: true)
+          style.icon
           h(0.45em)
           upper(title)
         }))
@@ -153,13 +153,13 @@
   // stroke: Strichstärke des Kastens darunter. Der Reiter bekommt denselben Strich,
   // damit seine linke Kante bündig mit dem Kastenrand abschließt (sonst steht der
   // halbe Strich des Kastens unter der runden Reiter-Ecke hervor).
-  let tab(title: none, fill: black, icon-name: none, stroke: none) = block(below: 0pt, sticky: true, box(
+  let tab(title: none, fill: black, symbol: none, stroke: none) = block(below: 0pt, sticky: true, box(
     fill: fill,
     stroke: if stroke == none { none } else { stroke + fill },
     radius: (top: 5pt),
     inset: (x: 9pt, y: 5pt),
     text(0.85em, weight: 700, fill: white, {
-      if icon-name != none { fa-icon(icon-name, solid: true); h(0.4em) }
+      if symbol != none { symbol; h(0.4em) }
       title
     }),
   ))
@@ -207,6 +207,7 @@
     footer: (duplex: true) => outside-aligned(duplex: duplex, n => tile(str(n), size: 9pt)),
     task-marker: task-number => move(dy: -0.68em, tile(str(task-number), size: 1.2em)),
     task-marker-width: 2.75em,
+    task-icon-fill: sheet-accent,
     task: (marker: none, title: none, icons: (), points: none, large: true) => {
       set par(justify: false)
       let head-size = if large { 1.2em } else { 1.07em }
@@ -229,7 +230,7 @@
       fill: palette.green.lighten(88%),
       radius: 6pt,
       inset: (x: 11pt, y: 8pt),
-      solution-inline(title: title, body, marker-style: t => text(weight: 700, fill: palette.green.darken(20%), [#fa-icon("check", solid: true)#h(0.35em)#t])),
+      solution-inline(title: title, body, marker-style: t => text(weight: 700, fill: palette.green.darken(20%), [#icon("check")#h(0.35em)#t])),
     ),
     solution-heading: title => block(above: 1.8em, below: 1em, box(fill: palette.green.darken(10%), radius: 6pt, inset: (x: 11pt, y: 7pt), text(1.2em, weight: 700, fill: white, title))),
     material-heading: title => block(above: 1.6em, below: 0.9em, text(1.2em, weight: 700, fill: sheet-accent, title)),
@@ -237,7 +238,7 @@
       let style = callout-style(kind, worksheet-accent: sheet-accent, accent: accent)
       let memo = kind == "memo"
       block(width: if width == auto { 100% } else { width }, breakable: breakable, above: 1.2em, below: 1.2em, {
-        if title != none { tab(title: title, fill: if memo { style.accent.darken(15%) } else { style.accent }, icon-name: style.icon-name, stroke: if memo { 1.5pt } else { none }) }
+        if title != none { tab(title: title, fill: if memo { style.accent.darken(15%) } else { style.accent }, symbol: style.icon, stroke: if memo { 1.5pt } else { none }) }
         block(
           width: 100%,
           breakable: breakable,
@@ -337,6 +338,7 @@
     footer: (duplex: true) => outside-aligned(duplex: duplex, n => blot(str(n), size: 9pt)),
     task-marker: task-number => move(dy: -0.9em, blot(str(task-number), size: 1.25em)),
     task-marker-width: 3.15em,
+    task-icon-fill: sheet-accent,
     task: (marker: none, title: none, icons: (), points: none, large: true) => {
       set par(justify: false)
       let head-size = if large { 1.25em } else { 1.1em }
@@ -360,7 +362,7 @@
       stroke: (paint: palette.green, thickness: 1.2pt, dash: "dashed"),
       radius: 10pt,
       inset: (x: 11pt, y: 9pt),
-      solution-inline(title: title, body, marker-style: t => text(font: display-font, weight: 700, fill: palette.green.darken(20%), [#fa-icon("check", solid: true)#h(0.35em)#t])),
+      solution-inline(title: title, body, marker-style: t => text(font: display-font, weight: 700, fill: palette.green.darken(20%), [#icon("check")#h(0.35em)#t])),
     ),
     solution-heading: title => block(above: 1.8em, below: 1em, text(font: display-font, 1.35em, weight: 700, fill: palette.green.darken(15%), title)),
     material-heading: title => block(above: 1.6em, below: 0.9em, text(font: display-font, 1.2em, weight: 700, fill: sheet-accent, title)),
@@ -368,7 +370,7 @@
       let style = callout-style(kind, worksheet-accent: sheet-accent, accent: accent)
       let heading = if title != none {
         block(below: 0.6em, sticky: true, text(font: display-font, 0.95em, weight: 700, fill: style.accent.darken(15%), {
-          fa-icon(style.icon-name, solid: true)
+          style.icon
           h(0.4em)
           title
         }))
@@ -455,6 +457,7 @@
     footer: (duplex: true) => outside-aligned(duplex: duplex, n => context tag([#n/#counter(page).final().first()], size: 8pt)),
     task-marker: task-number => move(dy: -0.36em, tag([A#task-number], size: 0.98em)),
     task-marker-width: 2.9em,
+    task-icon-fill: sheet-accent,
     task: (marker: none, title: none, icons: (), points: none, large: true) => {
       set par(justify: false)
       let head-size = if large { 1.15em } else { 1.05em }
@@ -624,7 +627,7 @@
               fill: white,
               top-edge: "cap-height",
               bottom-edge: "baseline",
-              [#fa-icon(style.icon-name, solid: true)#h(0.4em)#upper(title)],
+              [#style.icon#h(0.4em)#upper(title)],
             )))
           }
           body
@@ -718,6 +721,7 @@
     },
     task-marker: task-number => move(dy: -0.74em, round-badge(str(task-number), size: 1.15em)),
     task-marker-width: 2.75em,
+    task-icon-fill: sheet-accent,
     task: (marker: none, title: none, icons: (), points: none, large: true) => {
       set par(justify: false)
       let head-size = if large { 1.15em } else { 1.05em }
@@ -757,7 +761,7 @@
         below: 1.3em,
         {
           if title != none {
-            block(below: 0.6em, sticky: true, text(font: display-font, 0.75em, weight: 700, tracking: 0.1em, fill: style.accent.darken(15%), [#fa-icon(style.icon-name, solid: true)#h(0.5em)#upper(title)]))
+            block(below: 0.6em, sticky: true, text(font: display-font, 0.75em, weight: 700, tracking: 0.1em, fill: style.accent.darken(15%), [#style.icon#h(0.5em)#upper(title)]))
           }
           body
         },
@@ -837,6 +841,7 @@
     footer: (duplex: true) => outside-aligned(duplex: duplex, n => rounded-badge(str(n), size: 9pt)),
     task-marker: task-number => move(dy: -0.66em, rounded-badge(str(task-number), size: 1.15em)),
     task-marker-width: 2.95em,
+    task-icon-fill: sheet-accent,
     task: (marker: none, title: none, icons: (), points: none, large: true) => {
       set par(justify: false)
       let head-size = if large { 1.2em } else { 1.08em }
@@ -881,7 +886,7 @@
             block(width: 100%, sticky: true, fill: halftone(tone.transparentize(if memo { 45% } else { 55% })), inset: (x: 8pt, y: 5pt), box(
               fill: white,
               inset: (x: 4pt, y: 3pt),
-              text(font: display-font, 0.95em, weight: 700, fill: style.accent.darken(15%), [#fa-icon(style.icon-name, solid: true)#h(0.45em)#title]),
+              text(font: display-font, 0.95em, weight: 700, fill: style.accent.darken(15%), [#style.icon#h(0.45em)#title]),
             ))
           }
           block(width: 100%, breakable: breakable, fill: style.accent.lighten(94%), inset: 10pt, {
@@ -924,7 +929,7 @@
     else if k == 1 { place(dx: 0.1em, dy: 0.1em, rect(width: 1.7em, height: 1.7em, fill: sheet-accent)) }
     // Das Dreieck ragt etwas über das Feld hinaus, damit die Ziffer so groß
     // wie in Kreis und Quadrat sein kann; sie sitzt tiefer (Schwerpunkt)
-    else { place(polygon(fill: sheet-accent, (0.95em, -0.35em), (2.25em, 1.95em), (-0.35em, 1.95em))) }
+    else { place(polygon(fill: sheet-accent, (0.95em, -0.3em), (2.05em, 1.95em), (-0.15em, 1.95em))) }
     // Ziffern in Futura: die Gill-Sans-„1“ ist von einem „I“ kaum zu unterscheiden
     place(center + horizon, dy: if k == 2 { 0.38em } else { 0em }, text(font: ("Futura", "Jost", "Fira Sans"), 0.9em, weight: 700, fill: white, body))
   }))
@@ -964,6 +969,7 @@
     footer: (duplex: true) => outside-aligned(duplex: duplex, n => shape(1, str(n), size: 8.5pt)),
     task-marker: task-number => move(dy: -0.72em, shape(task-number, str(task-number), size: 1.1em)),
     task-marker-width: 2.75em,
+    task-icon-fill: sheet-accent,
     task: (marker: none, title: none, icons: (), points: none, large: true) => {
       set par(justify: false)
       let head-size = if large { 1.2em } else { 1.08em }
@@ -1008,7 +1014,7 @@
           // Viertelkreis in der Ecke, darin das Symbol
           place(top + left, dx: -1.15cm, dy: -11pt, {
             quarter(style.accent)
-            place(top + left, dx: 0.17cm, dy: 0.15cm, text(9pt, fill: white, fa-icon(style.icon-name, solid: true)))
+            place(top + left, dx: 0.17cm, dy: 0.15cm, icon(style.icon-name, size: 9pt, fill: white, inline: false))
           })
           if title != none {
             block(below: 0.6em, sticky: true, text(font: display-font, 0.95em, weight: 700, fill: style.accent.darken(15%), upper(title)))
@@ -1120,6 +1126,7 @@
     footer: (duplex: true) => outside-aligned(duplex: duplex, n => seal(str(n), size: 8pt)),
     task-marker: task-number => move(dy: -0.62em, seal(str(task-number), size: 0.95em)),
     task-marker-width: 2.85em,
+    task-icon-fill: sheet-accent,
     task: (marker: none, title: none, icons: (), points: none, large: true) => {
       set par(justify: false)
       let head-size = if large { 1.25em } else { 1.1em }
@@ -1155,7 +1162,7 @@
       let style = callout-style(kind, worksheet-accent: sheet-accent, accent: accent)
       let heading = if title != none {
         block(below: 0.6em, sticky: true, text(font: typewriter, 0.8em, tracking: 0.12em, fill: style.accent.darken(10%), {
-          fa-icon(style.icon-name, solid: true)
+          style.icon
           h(0.5em)
           upper(title)
         }))

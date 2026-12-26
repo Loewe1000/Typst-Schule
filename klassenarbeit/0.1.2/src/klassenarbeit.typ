@@ -1,5 +1,15 @@
 #import "@schule/arbeitsblatt:0.2.4": *
 
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
+
 /// Creates a new klassenarbeit (class test/exam)
 ///
 /// - title (string): Title of the exam.
@@ -41,6 +51,9 @@
   ..args,
   body,
 ) = context {
+  let subtitle = _titel-inline(subtitle)
+  let date = _titel-inline(date)
+  let teacher = _titel-inline(teacher)
   // Counter ZUERST erhöhen, damit die ID korrekt ist
   counter("klassenarbeit").step()
 
@@ -57,8 +70,8 @@
     info-table
   } else { () }
   let page-settings = args.named().at("page-settings", default: (:))
-  let title = args.named().at("title", default: "")
-  let class = args.named().at("class", default: "")
+  let title = _titel-inline(args.named().at("title", default: ""))
+  let class = _titel-inline(args.named().at("class", default: ""))
   // Extract font from args for internal use
   let font = args.named().at("font", default: "Myriad Pro")
   let math-font = args.named().at("math-font", default: "Fira Math")

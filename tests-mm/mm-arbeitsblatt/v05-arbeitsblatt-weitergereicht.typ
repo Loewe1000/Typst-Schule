@@ -6,7 +6,6 @@
 #import "@preview/mm-physik:0.5.0": datensatz, messwerttabelle
 #import "@preview/mm-mathe:0.5.0": graphen
 #import "@preview/mm-informatik:0.5.0": bin-to-dec, caesar
-#import "@preview/mm-operatoren:0.5.0": operator
 #show: arbeitsblatt.with(title: [W], print: true)
 #aufgabe(workspace: liniert(2))[
   #teilaufgaben(items: ([a], [b]))
@@ -16,4 +15,4 @@
   #canvas({ plot.plot(size: (2, 2), { plot.add(x => x, domain: (0, 1)) }) })
   #kariert(2)
 ]
-#(type(graphen), type(messwerttabelle), type(datensatz), type(operator), type(insert-a-word)).len()
+#(type(graphen), type(messwerttabelle), type(datensatz), type(kariert), type(insert-a-word)).len()

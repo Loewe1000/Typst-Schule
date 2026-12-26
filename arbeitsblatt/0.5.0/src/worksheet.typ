@@ -17,6 +17,16 @@
   variant-path, variant-presets, variant-scope, worksheet-parameters, worksheet-removed, worksheet-renames,
 )
 
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
+
 // Prüft den Sink einer Vorlage: Positionsargumente, alte und unbekannte Namen.
 // `values` sind die deklarierten Parameter mit ihren Werten; was von der
 // Vorgabe abweicht, geht mit in die Namensprüfung (Meldung „alt und neu
@@ -55,6 +65,8 @@
 // Kopfparameter (ohne `scope` und ohne die Bündelparameter), `function` der
 // Name der aufrufenden Vorlage für Meldungen.
 #let render-worksheet(function, options, scope, body) = {
+  // `[2. Übungsblatt]` ist für Typst eine Aufzählung; im Kopf zählt der Text.
+  let options = options + (title: _titel-inline(options.title), class: _titel-inline(options.class))
   check-worksheet-options(package-name, function, options)
   check-type(package-name, function, "scope", scope, (str, none))
 
@@ -405,9 +417,7 @@
 
       show figure.where(kind: subtask-kind): it => align(
         left,
-        box(width: 100%, [
-          #it.body
-        ]),
+        aufgaben.internal.split-if-tall(it.body),
       )
 
       show: codly-init.with()

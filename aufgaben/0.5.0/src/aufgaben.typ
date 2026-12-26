@@ -10,7 +10,18 @@
   shown-task-count-state, solution-callout, subtask-figure-kind, subtask-number-text, counting-symbol-count,
   task-counter, task-figure-kind, task-index-state, task-materials, task-points, task-solution,
   task-solution-inline, theme-hook, theme-state, unchanged,
+  after-task-state, exceeds-page, is-known-location, is-outside-task, solution-output-label, split-if-tall, unseen,
 )
+
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
 
 // Benannte Argumente für `check-named`: der Sink, ergänzt um die deklarierten
 // Parameter, die ausdrücklich gesetzt wurden. So entsteht die Meldung „alt und
@@ -153,6 +164,7 @@
   in-solution-state.update(false)
   shown-task-count-state.update(0)
   in-task-state.update(false)
+  after-task-state.update(false)
   in-subtask-state.update(false)
   material-count-before-state.update(0)
 }
@@ -234,6 +246,38 @@
   }
 }
 
+// Alle noch nicht gezeigten Lösungen als Lösungsblatt.
+#let pending-solutions() = {
+  context {
+    // Steht in einer Lösung ein Kasten aus arbeitsblatt, darf er die Lösungen
+    // nicht noch einmal ausgeben. Ein Zustand kann das nicht verhindern: Für
+    // eben erst entstandene Stellen kennt ihn Typst noch nicht.
+    show pending-label: none
+    let records = records-state.get()
+    for index in range(shown-task-count-state.get(), records.len()) {
+      task-solution-inline(records.at(index))
+    }
+  }
+  context shown-task-count-state.update(records-state.get().len())
+}
+
+// Lösungsblatt (`solutions: "only"`): Die Lösungen einer Aufgabe erscheinen
+// beim Beginn der nächsten. Nach der letzten Aufgabe des Blocks kommt keine
+// mehr; dann erscheinen sie hier, sobald die letzte Lösung erfasst ist. Folgt
+// noch ein `show-solutions()` (im Dokument oder aus der Vorlage), gibt dieses
+// sie aus.
+#let last-solutions() = context {
+  if options-state.get().solutions != "only" { return }
+  let records = records-state.get()
+  if records.len() == 0 or records.last().solution-records.len() == 0 { return }
+  let end = final-records()
+  if end.len() != records.len() or end.last().solution-records.len() != records.last().solution-records.len() { return }
+  let output = selector(solution-output-label).after(here())
+  let following = query(selector(reset-label).after(here()))
+  if following.len() > 0 { output = output.before(following.first().location()) }
+  if query(output).len() == 0 { pending-solutions() }
+}
+
 /// Gibt Lösungen aus, die mit `loesung` erfasst wurden.
 ///
 /// Die Vorlagen rufen die Funktion selbst auf; im Dokument braucht man sie
@@ -288,21 +332,17 @@
         "`subtask-number` wirkt nicht mit `select: \"pending\"` – eines von beiden weglassen",
       )
     }
-    context {
-      // Steht in einer Lösung ein Kasten aus arbeitsblatt, darf er die Lösungen
-      // nicht noch einmal ausgeben. Ein Zustand kann das nicht verhindern: Für
-      // eben erst entstandene Stellen kennt ihn Typst noch nicht.
-      show pending-label: none
-      let records = records-state.get()
-      for index in range(shown-task-count-state.get(), records.len()) {
-        task-solution-inline(records.at(index))
-      }
-    }
-    context shown-task-count-state.update(records-state.get().len())
+    [#metadata(none) #solution-output-label]
+    pending-solutions()
     return
   }
 
-  context solutions-here(select, subtask-number, inline)
+  if select == "all" and subtask-number == none { [#metadata(none) #solution-output-label] }
+  context if select == "all" and subtask-number == none and options-state.get().solutions == "only" {
+    pending-solutions()
+  } else {
+    solutions-here(select, subtask-number, inline)
+  }
 }
 
 // Rumpf von `show-materials` ohne eigenen `context` (braucht `context`).
@@ -783,8 +823,20 @@
   check-not-empty("aufgaben", "material", "caption", caption, "keine Beschriftung")
   check-type("aufgaben", "material", "caption", caption, (content, str, none))
   check-type("aufgaben", "material", "label", label, (std.label, str, none), example: "<quelle>")
-  let entry = [#figure(
-      align(left, body),
+  let entry = [
+    // Bricht nur um, wenn es höher ist als die Seite; `sticky` hält Inhalt
+    // und Beschriftung zusammen.
+    #show figure.where(kind: material-figure-kind): set block(breakable: true)
+    #figure(
+      context {
+        // Überlanges Material beginnt direkt unter seiner Überschrift; mit
+        // `sticky` spränge es erst auf die nächste Seite.
+        set block(sticky: not exceeds-page(body))
+        align(left, split-if-tall({
+          set block(sticky: false)
+          body
+        }))
+      },
       caption: caption,
       kind: material-figure-kind,
       supplement: none,
@@ -793,6 +845,23 @@
     #line(length: 100%, stroke: 0.5pt)
   ]
   context {
+    // Hinter der Aufgabe ist deren Material schon ausgegeben: hier zeigen.
+    let options = options-state.get()
+    let records = records-state.get()
+    if options.materials != none and options.solutions != "only" and is-known-location() {
+      if records.len() == 0 {
+        entry
+      } else if options.materials == "after-task" and is-outside-task() and not in-subtask-state.get() {
+        let record = records.last()
+        // Spalten- statt Seitenumbruch: wirkt im Seitenfluss gleich, bricht
+        // aber in einem Kasten nicht ab.
+        if options.materials-pagebreak == "before" { colbreak(weak: true) }
+        task-materials(
+          (..record, material-records: ((body: entry),)),
+          first-index: record.material-records.len(),
+        )
+      }
+    }
     records-state.update(records => {
       if records.len() > 0 {
         records.at(-1).material-records.push((body: entry))
@@ -850,6 +919,7 @@
   )
   check-not-empty("aufgaben", "aufgabe", "title", title, "kein Titel")
   check-type("aufgaben", "aufgabe", "title", title, (content, str, none))
+  let title = _titel-inline(title)
   check-value(
     "aufgaben",
     "aufgabe",
@@ -877,9 +947,7 @@
   // So sind auch Lösungen erfasst, die nach dem aufgabe()-Aufruf kamen (z. B.
   // von Shortcode-Teilaufgaben außerhalb des Rumpfs). Die letzte Aufgabe gibt
   // die Vorlage am Dokumentende aus.
-  context if options-state.get().solutions == "only" {
-    show-solutions(select: "pending")
-  }
+  context if options-state.get().solutions == "only" { pending-solutions() }
 
   task-counter.step()
   task-counter.update(n => (n, 0)) // Teilaufgaben wieder ab 0
@@ -907,6 +975,7 @@
     task-index-state.update(index => index + 1)
   }
   in-task-state.update(true)
+  after-task-state.update(false)
 
   // Hängende Marke: Ein Theme mit `task-marker` setzt bei Aufgaben ohne Titel
   // die Nummer neben die erste Textzeile statt in eine eigene Kopfzeile.
@@ -990,7 +1059,7 @@
   // trotzdem erfasst werden.
   context {
     if options-state.get().solutions == "only" {
-      if body != none and body != [] { place(hide(body)) }
+      if body != none and body != [] { place(hide(unseen(body))) }
     } else if hanging() {
       let theme = theme-state.get()
       let width = theme.at("task-marker-width", default: 2.2em)
@@ -1022,6 +1091,9 @@
       options.materials == "after-task"
         and records-state.get().last().material-records.len() > 0
         and options.solutions != "only"
+        // Ist die Stelle noch nicht bekannt, gehört das Material vielleicht zu einer
+        // anderen Aufgabe; in einem Kasten bräche der Umbruch dann sofort ab.
+        and is-known-location()
     ) {
       if options.materials-pagebreak == "before" {
         pagebreak(weak: true)
@@ -1037,8 +1109,9 @@
   context if options-state.get().solutions == "after-task" {
     solutions-here("current", none, false)
   }
-  // "only": Die Lösungen dieser Aufgabe erscheinen erst beim Beginn der
-  // nächsten Aufgabe bzw. am Dokumentende (siehe oben).
+  // "only": Die Lösungen dieser Aufgabe erscheinen beim Beginn der nächsten;
+  // nur die der letzten Aufgabe stehen hier.
+  last-solutions()
   // Ohne Summe im Kopf: Punkte nur bei Aufgaben ohne Teilaufgaben, nach der Aufgabe
   context {
     let options = options-state.get()
@@ -1056,6 +1129,7 @@
     }
   }
   in-task-state.update(false)
+  after-task-state.update(true)
   // Abstand nach der Aufgabe (nach allem: Arbeitsfläche, Material, Lösungen)
   v(1cm, weak: true)
 }
@@ -1186,15 +1260,18 @@
     let reference-numbering = if counting-symbol-count(options.subtask-numbering) >= 2 {
       (..n) => subtask-number-text(task-number, subtask-number, pattern: options.subtask-numbering)
     } else { options.subtask-numbering }
+    let item = split-if-tall(item)
     let shown = if label != none [
       #figure(kind: subtask-figure-kind, supplement: "Teilaufgabe", item, numbering: reference-numbering) #if type(label) == std.label { label } else { std.label(label) }
     ] else [
       #figure(kind: subtask-figure-kind, supplement: "Teilaufgabe", item, numbering: reference-numbering)
     ]
+    // Eine Teilaufgabe, die länger ist als die Seite, bricht um.
+    show figure.where(kind: subtask-figure-kind): set block(breakable: true)
     // "only": unsichtbar setzen, damit loesung() und erwartung() im Rumpf
     // trotzdem erfasst werden (wie in aufgabe()).
     if options.solutions == "only" {
-      place(hide(shown))
+      place(hide(unseen(shown)))
     } else {
       shown
       if is-flex-area(workspace) and options.workspaces and page.height != auto {
@@ -1214,7 +1291,7 @@
   context {
     let options = options-state.get()
     let records = records-state.get()
-    if not in-task-state.get() and options.solutions != "only" and records.len() > 0 {
+    if is-outside-task() and options.solutions != "only" and records.len() > 0 {
       let subtask-number = task-counter.get().at(1, default: 0)
       if options.solutions == "after-task" {
         solutions-here("current", subtask-number, false)
@@ -1228,7 +1305,7 @@
           if options.materials-pagebreak == "before" { page(shown) } else { shown }
         }
       }
-    }
+    } else if is-outside-task() { last-solutions() }
   }
 }
 
@@ -1278,6 +1355,8 @@
       }
       records
     })
+    // Hinter der letzten Aufgabe eines Lösungsblatts
+    if options.solutions == "only" and is-outside-task() and not in-subtask { last-solutions() }
   }
 }
 
@@ -1411,18 +1490,20 @@
 
   let cells = ()
   for (position, item) in items.enumerate() {
-    let solution = if item-solutions.len() > position [#loesung[#item-solutions.at(position)]]
+    let solution = item-solutions.at(position, default: none)
     if numbering == "a)" {
-      cells.push(teilaufgabe[#item #solution])
+      cells.push(teilaufgabe[#item #if solution != none { loesung(solution) }])
     } else {
       // Eigene Nummerierung (etwa "i)" für eine Liste innerhalb einer
       // Teilaufgabe): schlichte Einträge, die keine Teilaufgabe mitzählen.
-      cells.push(grid(
+      let numbered(body) = grid(
         columns: (auto, 1fr),
         column-gutter: 0.4em,
         std.numbering(numbering, position + 1),
-        [#item #solution],
-      ))
+        body,
+      )
+      // Die Lösung trägt ihre Nummer selbst, denn sie steht nicht beim Eintrag.
+      cells.push(numbered[#item #if solution != none { loesung(numbered(solution)) }])
     }
   }
   table(

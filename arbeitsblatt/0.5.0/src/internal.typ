@@ -139,6 +139,10 @@
 //   zebra-qrcode                            `qrcode` aus zebra 0.1.0
 // =============================================================================
 
+#import "@preview/unify:0.8.1": (
+  _format-unit-from-lists as unify-format, _postfixes as unify-postfixes, _prefixes as unify-prefixes,
+  _replace-unicode-exponents as unify-exponents, _units as unify-units,
+)
 #import "@preview/cetz:0.4.2": canvas as cetz-canvas
 #import "@preview/zebra:0.1.0": qrcode as zebra-qrcode
 #import "@schule/aufgaben:0.5.0" as aufgaben
@@ -198,13 +202,70 @@
   none
 }
 
-/// Schreibweisen, die unify ohne Meldung weglässt, auf seine Namen abbilden.
+/// Schreibweisen, die unify ohne Meldung weglässt, auf seine Namen abbilden:
+/// `Ω`, `€`, Malpunkte (`kg*m`) und Klammern im Nenner (`J/(kg*K)`).
 ///
 /// - value (str): Einheit
 /// -> str
 #let normalize-unit(value) = {
-  value.trim().replace("°C", "dC").replace("Ω", "Ohm").replace("µ", "u").replace("μ", "u")
+  value.trim().replace("°C", "dC").replace("Ω", "Ohm").replace("µ", "u").replace("μ", "u").replace("€", "eur")
+    .replace(regex("/ *\\(([^()]*)\\)"), match => "/" + match.captures.first().trim().split(regex(" *[*·⋅] *| +")).join("/"))
+    .replace(regex(" *[*·⋅] *"), " ")
 }
+
+/// Formelcode einer Einheit, in der ein Teil unify nicht bekannt ist (`Stück`,
+/// `Uhr`, `ct/kWh`), sonst `none`. unify ließe solche Teile ohne Meldung weg;
+/// hier stehen sie als Text (braucht `context`).
+///
+/// - value (str): Einheit, schon mit `normalize-unit` umgeschrieben
+/// - per (str): Bruch wie bei unify
+/// - space (str): Abstand vor der Einheit, als Formelcode
+/// -> str, none
+#let unknown-unit-code(value, per, space) = {
+  let (words, symbols, _, symbol-spaces) = unify-units()
+  let (prefix-words, prefixes) = unify-prefixes()
+  let is-word(part) = part in words or part in prefix-words or part in unify-postfixes or part == "per"
+  if lower(value).split(" ").all(part => part == "" or is-word(part)) { return none }
+  // Zeichen einer Kurzschreibweise (`km`, `kWh`) oder `none`
+  let lookup(part) = {
+    if part in symbols { return (code: symbols.at(part), space: symbol-spaces.at(part)) }
+    let letters = part.clusters()
+    for count in range(1, letters.len()) {
+      let (prefix, rest) = (letters.slice(0, count).join(), letters.slice(count).join())
+      if prefix in prefixes and rest in symbols {
+        return (code: prefixes.at(prefix) + symbols.at(rest), space: symbol-spaces.at(rest))
+      }
+    }
+    none
+  }
+  let as-text(part) = "\"" + part.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+  let (numerator, denominator, found-unknown) = ((), (), false)
+  for chunk in unify-exponents(value).replace(regex(" */ *"), "/").split(regex(" +")) {
+    for (index, part) in chunk.split("/").enumerate() {
+      let (name, ..exponent) = part.split("^")
+      let known = lookup(name)
+      let exponent = exponent.at(0, default: none)
+      if known == none { found-unknown = true }
+      if index > 0 {
+        denominator.push((symbol: if known == none { as-text(name) } else { known.code }, exponent: exponent, space: true))
+      } else if known == none and exponent == none and numerator.len() > 0 and numerator.last().at("text", default: none) != none {
+        // Mehrere Wörter bleiben ein Text mit gewöhnlichem Leerzeichen.
+        let words = numerator.pop().text + " " + name
+        numerator.push((symbol: as-text(words), exponent: none, space: true, text: words))
+      } else if known == none {
+        numerator.push((symbol: as-text(name), exponent: exponent, space: true, text: if exponent == none { name }))
+      } else {
+        numerator.push((symbol: known.code, exponent: exponent, space: known.space))
+      }
+    }
+  }
+  if not found-unknown { return none }
+  let plain(entries) = entries.map(entry => (symbol: entry.symbol, exponent: entry.exponent, space: entry.space))
+  unify-format(plain(numerator), plain(denominator), per, " #h(0.166667em) ", space)
+}
+
+// Werte von `per`, die bei unify anders heißen
+#let unit-fractions = (power: "symbol")
 
 /// Wert oder Einheit als Text für unify.
 ///

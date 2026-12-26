@@ -34,6 +34,3 @@
 )
 #import "@preview/mm-raster:0.5.0": flex-area, is-flex-area, kariert, liniert
 #import "@preview/mm-luecken:0.5.0": iaword, insert-a-word, reset-iaword
-
-// ── Alte Funktionsnamen: brechen mit „heißt jetzt" ab ────────────────────────
-#import "removed.typ": c_canvas, loesungsmodus, lücke, non-print-pagebreak, print-pagebreak, qrbox, tasks

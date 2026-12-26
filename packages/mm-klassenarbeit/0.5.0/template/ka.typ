@@ -20,3 +20,22 @@
   // oder `filename`.
   // Einzelkompilation: preview-variant: "print" | "solutions" | "answer-sheets"
 )
+
+#aufgabe(title: [Titel der Aufgabe])[
+  #teilaufgabe[
+    Teilaufgabe
+    #erwartung(2)[Was für die Punkte erwartet wird]
+    #loesung[Lösung der Teilaufgabe]
+  ]
+  #teilaufgabe[
+    Teilaufgabe
+    #erwartung(3)[Was für die Punkte erwartet wird]
+    #loesung[Lösung der Teilaufgabe]
+  ]
+]
+
+#aufgabe(title: [Titel der Aufgabe])[
+  Aufgabe ohne Teilaufgaben
+  #erwartung(4)[Was für die Punkte erwartet wird]
+  #loesung[Lösung der Aufgabe]
+]

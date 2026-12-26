@@ -17,7 +17,7 @@ Der Baustein heißt deutsch (`klassenarbeit`), alles in den Klammern ist englisc
 #import "@preview/mm-klassenarbeit:0.5.0": *
 ```
 
-Damit stehen auch die Namen aus `mm-arbeitsblatt` bereit (`aufgabe`, `teilaufgabe`, `loesung`, `erwartung`, `material`, `luecke`, `kariert` …). Fachbausteine (Mathematik, Physik, Informatik, Operatoren, Energie) gehören nicht dazu; wer sie braucht, importiert `mm-mathe`, `mm-physik`, `mm-informatik`, `mm-operatoren` oder `mm-energie` selbst.
+Damit stehen auch die Namen aus `mm-arbeitsblatt` bereit (`aufgabe`, `teilaufgabe`, `loesung`, `erwartung`, `material`, `luecke`, `kariert` …). Fachbausteine (Mathematik, Physik, Informatik, Energie) gehören nicht dazu; wer sie braucht, importiert `mm-mathe`, `mm-physik`, `mm-informatik` oder `mm-energie` selbst.
 
 Als Vorlage:
 
@@ -69,7 +69,9 @@ Es ist kein Logo eingebaut (`logo: none`). Ein eigenes Logo übergibst du als In
 ]
 ```
 
-Der Untertitel erscheint nur zusammen mit einem Logo.
+## Erwartungshorizont
+
+Mit `expectations: true` (oder Einstellungen wie `(achieved: true)`) steht der Erwartungshorizont auf einer eigenen Seite am Ende, sofern die Arbeit `erwartung(…)` enthält. Im Bündel kommt er nur ins Lösungsdokument. Ein gewöhnliches `typst compile` hängt ihn an die Arbeit an; für den Druck der Schülerfassung nimmst du das Bündel oder `expectations: false`.
 
 ## Mehrere Dateien aus einer Quelle
 
@@ -77,7 +79,7 @@ Der Untertitel erscheint nur zusammen mit einem Logo.
 typst compile --features bundle --format bundle ka.typ ausgabe/
 ```
 
-erzeugt `Klassenarbeit Nr. 2.pdf`, `Klassenarbeit Nr. 2 - Lösung.pdf` und, mit `answer-sheets: true`, `Klassenarbeit Nr. 2 - Klausurbögen.pdf`. Ein gewöhnliches `typst compile` erzeugt ein Dokument; `preview-variant` wählt, welches (`"print"`, `"solutions"`, `"answer-sheets"`).
+erzeugt `Klassenarbeit Nr. 2.pdf`, `Klassenarbeit Nr. 2 - Lösung.pdf` und, mit `answer-sheets: true`, `Klassenarbeit Nr. 2 - Klausurbögen.pdf`. Der Name ist der Titel; Zeichen, die in Dateinamen stören, werden ersetzt (`Test 1/2` → `Test 1-2`). Einen eigenen Namen setzt `filename:`. Ein gewöhnliches `typst compile` erzeugt ein Dokument; `preview-variant` wählt, welches (`"print"`, `"solutions"`, `"answer-sheets"`).
 
 ## Schriften
 
@@ -85,7 +87,7 @@ Das Paket bringt keine Schriften mit. Die Vorgabe ist Source Sans 3; dahinter st
 
 ## Umstieg von älteren Versionen
 
-Alte Namen und Werte brechen mit einer Meldung ab, die den neuen nennt, zum Beispiel ``mm-klassenarbeit.klassenarbeit: `erwartungen` heißt jetzt `expectations` ``. `logo: auto` und Logo-Namen als Text gibt es nicht mehr.
+Alte Parameter und Werte brechen mit einer Meldung ab, die den neuen nennt, zum Beispiel ``mm-klassenarbeit.klassenarbeit: `erwartungen` heißt jetzt `expectations` ``. `logo: auto` und Logo-Namen als Text gibt es nicht mehr.
 
 ## Abhängigkeiten
 

@@ -10,7 +10,7 @@ keywords = ["Arbeitsblatt", "Aufgaben", "Lösungen", "Lehrer", "Schule", "worksh
 categories = ["office", "layout", "components"]
 disciplines = ["education", "mathematics", "physics", "computer-science"]
 compiler = "0.15.0"
-exclude = ["*.pdf", "thumbnail.png"]
+exclude = ["assets/", "*.pdf", "thumbnail.png"]
 
 [template]
 path = "template"

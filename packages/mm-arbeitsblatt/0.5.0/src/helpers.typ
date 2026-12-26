@@ -7,7 +7,7 @@
 #import "@preview/mm-aufgaben:0.5.0" as aufgaben
 #import "@preview/mm-aufgaben:0.5.0": has-solutions, is-print
 #import "internal/check.typ": check-named, check-positional, check-type, check-value
-#import "internal.typ": cetz-canvas, fail, normalize-unit, package-name, to-unit-text, zebra-qrcode
+#import "internal.typ": cetz-canvas, fail, normalize-unit, package-name, to-unit-text, unit-fractions, unknown-unit-code, zebra-qrcode
 
 // Länge, Anteil und ihre Summe sind in Typst drei Typen.
 #let is-relative(value) = type(value) in (length, ratio, relative)
@@ -62,20 +62,11 @@
       )
     }
   }
-  box(
-    move(
-      dy: 0.33em,
-      box(
-        stroke: (bottom: 0.5pt),
-        [
-          #if not tight {
-            h(2em)
-          }
-          #context if has-solutions() { entry } else { hide(entry) }
-        ],
-      ),
-    ),
-  )
+  // Das Wort steht auf der Zeile, die Linie über `outset` darunter.
+  box(stroke: (bottom: 0.5pt), outset: (bottom: 0.33em), {
+    if not tight { h(2em) }
+    context if has-solutions() { entry } else { hide(entry) }
+  })
 }
 
 /// Inhalt, der nur mit sichtbaren Lösungen erscheint – etwa ausgefüllte
@@ -407,11 +398,13 @@
 
 /// Setzt eine Größe aus Zahl und Einheit.
 ///
-/// Zahl und Einheit dürfen Text oder Inhalt sein.
+/// Zahl und Einheit dürfen Text oder Inhalt sein. Was keine bekannte Einheit
+/// ist, steht als Text hinter der Zahl (`Stück`, `Uhr`).
 ///
 /// ```typ
 /// #qty[9.81][m/s^2]
 /// #qty("230", "V")
+/// #qty("24", "Stück")
 /// ```
 ///
 /// - value (str, int, float, content): Zahlenwert
@@ -425,15 +418,23 @@
   check-named(package-name, "qty", deprecated, removed: unify-removed, allowed: ("per",))
   check-type(package-name, "qty", "value", value, (str, int, float, content), example: "\"9.81\"")
   check-type(package-name, "qty", "units", units, (str, content), example: "\"m/s^2\"")
-  check-type(package-name, "qty", "per", per, str, example: "\"symbol\"")
-  unify-qty(to-unit-text(value), normalize-unit(to-unit-text(units)), per: per)
+  check-value(package-name, "qty", "per", per, unit-fractions.keys())
+  let per = unit-fractions.at(per)
+  let units = normalize-unit(to-unit-text(units))
+  context {
+    let code = unknown-unit-code(units, per, " #h(0.166667em) ")
+    if code == none { unify-qty(to-unit-text(value), units, per: per) } else {
+      unify-qty(to-unit-text(value), code, rawunit: true, space: "")
+    }
+  }
 }
 
-/// Setzt eine Zahl mit Dezimalkomma und Tausendertrennung.
+/// Setzt eine Zahl mit Dezimalkomma. Ab sechs Stellen vor dem Komma und ab
+/// fünf dahinter trennt ein schmaler Abstand Dreiergruppen.
 ///
 /// ```typ
 /// #num[3.14]
-/// #num("12345.6")
+/// #num("1234567.8")
 /// ```
 ///
 /// - value (str, int, float, content): Zahl
@@ -454,15 +455,21 @@
 /// ```
 ///
 /// - units (str, content): Einheit, zum Beispiel `"N/m^2"`
-/// - per (str): Bruch in der Einheit: `"fraction"`, `"symbol"` oder `"power"`
+/// - per (str): Bruch in der Einheit: `"fraction"` (Bruchstrich), `"symbol"` (Schrägstrich) oder
+///   `"power"` (negativer Exponent)
 /// - ..deprecated (arguments): fängt Argumente ab, die früher an unify gingen; nimmt nichts an
 /// -> content
 #let unit(units, per: "fraction", ..deprecated) = {
   check-positional(package-name, "unit", (none,) * 1 + deprecated.pos(), max: 1, hint: "nur die Einheit steht ohne Namen")
   check-named(package-name, "unit", deprecated, removed: unify-removed, allowed: ("per",))
   check-type(package-name, "unit", "units", units, (str, content), example: "\"N/m^2\"")
-  check-type(package-name, "unit", "per", per, str, example: "\"symbol\"")
-  unify-unit(normalize-unit(to-unit-text(units)), per: per)
+  check-value(package-name, "unit", "per", per, unit-fractions.keys())
+  let per = unit-fractions.at(per)
+  let units = normalize-unit(to-unit-text(units))
+  context {
+    let code = unknown-unit-code(units, per, "")
+    if code == none { unify-unit(units, per: per) } else { eval("$" + code + "$") }
+  }
 }
 
 /// Zeichenfläche von cetz mit den Achsen der Schule-Pakete: Teilstriche nach

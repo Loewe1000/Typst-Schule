@@ -7,15 +7,9 @@
 //     erlaubten Schlüssel von `variant-overrides` (internal.typ) und die
 //     Parametertabelle, die klassenarbeit über `arbeitsblatt.internal` liest;
 //   - im Quelltext: die Signaturen, Docstring-Zeilen und Weitergabe-Dictionaries
-//     in src/worksheet.typ zwischen den Marken `// <erzeugt …>` und
-//     `// </erzeugt>`. Sie schreibt scripts/signaturen.py:
+//     in src/worksheet.typ; sie müssen zu dieser Tabelle passen.
 //
-//       python3 arbeitsblatt/0.5.0/scripts/signaturen.py           # schreibt
-//       python3 arbeitsblatt/0.5.0/scripts/signaturen.py --check   # prüft, Exit 1 bei Abweichung
-//
-// Wer einen Parameter ändert, ändert ihn hier und lässt das Skript laufen.
-//
-// Format: genau eine Zeile je Parameter (das Skript liest zeilenweise):
+// Format: genau eine Zeile je Parameter:
 //
 //   name: (default: <Typst-Ausdruck>, types: (<Typen für check-type>), only: <none | "arbeitsblatt" | "arbeitsblatt-einzeln">, text: "<Docstring>"),
 //

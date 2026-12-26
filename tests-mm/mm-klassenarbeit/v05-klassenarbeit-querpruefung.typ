@@ -18,8 +18,7 @@
 #import "@preview/mm-klassenarbeit:0.5.0": *
 #import "@preview/mm-physik:0.5.0": berechnung, datensatz, constants, lineare-regression, messdaten, messwerttabelle
 #import "@preview/mm-mathe:0.5.0": geogebra-algebra, geogebra-cell, graphen, kreisdiagramm, steckbrief
-#import "@preview/mm-informatik:0.5.0": ascii-table, atbash, bin-to-dec, caesar, dec-to-bin, dec-to-hex, haeufigkeitsanalyse, hex-to-dec, rot13, text-to-blocks, vigenere
-#import "@preview/mm-operatoren:0.5.0": operator, operatoren-liste
+#import "@preview/mm-informatik:0.5.0": ascii-table, atbash, bin-to-dec, caesar, dec-to-bin, dec-to-hex, frequency-analysis, hex-to-dec, rot13, text-to-blocks, vigenere
 #import "@preview/mm-energie:0.5.0": energy-sketch
 #show: klassenarbeit.with(
   title: [Querprüfung KA], subtitle: [Geraden], class: [8a], date: [15.11.2026], teacher: [SLZ],
@@ -52,7 +51,7 @@
   #teilaufgaben(columns: 2, items: ([$2 + 3$], [$5 dot 7$]), item-solutions: ([$5$], [$35$]))
   #erwartung(2)[beide]
 ]
-#aufgabe(number: false)[Ohne Nummer. #operator("berechnen") den Wert, #operator("skizzieren", caption: [Skizziere]).
+#aufgabe(number: false)[Ohne Nummer. berechnen den Wert, Skizziere.
   #loesung[LOESUNG-3]]
 
 #conditional-pagebreak(print: true)
@@ -79,8 +78,7 @@ Regression: #type(reg) #constants.keys().len()
 C: #caesar("Hallo", key: 3) #vigenere("Hallo", key: "AB") #atbash("abc") #rot13("abc") #dec-to-bin(5) #bin-to-dec("101") #dec-to-hex(255) #hex-to-dec("ff")
 #ascii-table()
 #text-to-blocks("HALLO WELT")
-#haeufigkeitsanalyse("Hallo Welt").chart
-#operatoren-liste(subject: "Mathe")
+#frequency-analysis("Hallo Welt").chart
 
 == Kästen und Helfer
 #info[Info] #memo(title: [Merksatz])[Merke] #tip[Tipp] #warning[W] #danger[D] #success[S] #error[E] #example[Bsp] #question[Frage] #idea[Idee] #goal[Ziel] #experiment[Exp] #abstract[Abs] #conclusion[Fazit] #notify(title: none)[N]

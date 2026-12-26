@@ -1,6 +1,16 @@
 #import "@preview/fontawesome:0.1.0": *
 #import "@preview/gentle-clues:1.2.0": *
 
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
+
 // States
 #let _state_aufgaben = state("aufgaben", ())
 #let _state_options = state(
@@ -16,6 +26,11 @@
 // Counter
 #let _counter_aufgaben = counter("aufgaben")
 
+// Ist der Inhalt höher als die Seite? (Bei automatischer Seitenhöhe nie.)
+#let _ist-hoch(platz, inhalt) = {
+  platz.height.pt() != float.inf and measure(block(width: platz.width, inhalt)).height > platz.height
+}
+
 // Options management
 #let set_options(options) = {
   _state_options.update(curr => {
@@ -30,9 +45,7 @@
       accent-color: gray,
       {
         // Main solutions
-        for l in aufg.loesung.filter(l => l.teil == 0) {
-          l.body
-        }
+        aufg.loesung.filter(l => l.teil == 0).map(l => l.body).join(parbreak())
 
         // Sub-solutions
         if aufg.teile > 0 {
@@ -50,9 +63,7 @@
       title: [Lösung #if teil == 0 { { aufg.nummer } } else { numbering("a)", teil) }],
       accent-color: gray,
       {
-        for l in aufg.loesung.filter(l => l.teil == teil) {
-          l.body
-        }
+        aufg.loesung.filter(l => l.teil == teil).map(l => l.body).join(parbreak())
       },
     )
   }
@@ -102,6 +113,7 @@
   label-ref: none,
   body,
 ) = {
+  let title = _titel-inline(title)
   _counter_aufgaben.step()
   counter(figure.where(kind: "teilaufgabe")).update(0)
 
@@ -197,7 +209,7 @@
     })
     // Render
 
-    let ta-enum = enum(
+    let ta-bau(huelle) = enum(
       start: curr_teil,
       numbering: n => context [
         #let opts = _state_options.get()
@@ -208,7 +220,7 @@
         }
       ],
       {
-        box(
+        huelle(
           width: 100%,
           {
             body
@@ -238,6 +250,11 @@
         )
       },
     )
+    let ta-enum = layout(platz => {
+      let hoch = _ist-hoch(platz, ta-bau(box))
+      block(breakable: hoch, ta-bau(if hoch { block } else { box }))
+    })
+    show figure.where(kind: "teilaufgabe"): set block(breakable: true)
     if label-ref != none [
       #figure(kind: "teilaufgabe", supplement: "Teilaufgabe", ta-enum, numbering: "a)") #label(label-ref)
     ] else [

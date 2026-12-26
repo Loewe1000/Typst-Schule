@@ -660,7 +660,7 @@
 /// Lehrkraft. Mit `name-line` wiederholt er darunter das Namensfeld.
 ///
 /// - title (content, str, none): Titel
-/// - subtitle (content, str, none): Untertitel (nur mit Logo)
+/// - subtitle (content, str, none): Untertitel
 /// - class (content, str, none): Klasse
 /// - date (content, str, none): Datum
 /// - teacher (content, str, none): Lehrkraft
@@ -684,6 +684,14 @@
   let shown(value) = if value == none { "" } else { value }
   let title = shown(title)
   let date = shown(date)
+  let title-lines = stack(
+    spacing: 0mm,
+    text(16pt, weight: "semibold")[#title],
+    if subtitle != none {
+      v(2mm)
+      text(12pt, weight: "regular")[#subtitle]
+    },
+  )
   let class-and-teacher = if class != none and teacher != none [#class - #teacher] else [#shown(class)#shown(teacher)]
   table(
     columns: (2.5cm, 1fr, 2.5cm),
@@ -696,22 +704,14 @@
           16pt,
           weight: "semibold",
         )[#box(height: 1cm)[#logo]]],
-        table.cell(rowspan: 2)[#stack(
-          spacing: 0mm,
-          text(16pt, weight: "semibold")[#title],
-
-          if subtitle != none {
-            v(2mm)
-            text(12pt, weight: "regular")[#subtitle]
-          },
-        )],
+        table.cell(rowspan: 2)[#title-lines],
         table.cell(align: right + horizon)[#text(11pt, weight: "regular")[#date]],
         table.cell(align: right + horizon)[#text(11pt, weight: "regular")[#class-and-teacher]],
       )
     } else {
       (
         [],
-        table.cell(rowspan: 2)[#text(16pt, weight: "semibold")[#title]],
+        table.cell(rowspan: 2, if subtitle == none { text(16pt, weight: "semibold")[#title] } else { title-lines }),
         table.cell(align: right + horizon)[#date],
         [],
         table.cell(align: right + horizon)[#class-and-teacher],
@@ -1013,7 +1013,7 @@
 
   if on-sheet {
     // Der Name steht im Kopfbereich des Bogens.
-    sheet.preamble
+    worksheets.without-shortcodes(sheet.preamble)
   } else if info-table.len() > 0 {
     let cells = info-table.map(row => (
       table.cell(inset: (left: 0pt, top: 6pt, bottom: 6pt, right: 6pt), [*#row.at(0):*]),
@@ -1021,7 +1021,7 @@
     ))
 
     if not name-repeat and name-field != none {
-      name-line
+      worksheets.without-shortcodes(name-line)
       v(14pt, weak: true)
     }
 
@@ -1066,7 +1066,19 @@
   // genau vier Seiten.
   let expectations = settings.expectations
   let expectation-settings = if type(expectations) == dictionary { expectations } else { (:) }
-  context if expectations != false and not on-sheet and (variant == "solutions" or worksheets.scope-state.get() == none) {
+  // Ohne `erwartung(…)` gibt es keinen Horizont, also auch keine leere Seite.
+  let has-expectations() = {
+    let blocks = if expectation-settings.at("select", default: "current") == "all" {
+      query(tasks.reset-label).map(mark => tasks.records-state.at(mark.location())) + (tasks.records-state.final(),)
+    } else { (tasks.final-records(),) }
+    blocks.any(records => records.any(record => record.expectation-records.len() > 0))
+  }
+  context if (
+    expectations != false
+      and not on-sheet
+      and (variant == "solutions" or worksheets.scope-state.get() == none)
+      and has-expectations()
+  ) {
     // Die Seiten des Erwartungshorizonts zählen nicht zur Klassenarbeit: Am
     // Ende des Horizonts (noch auf dessen letzter Seite) den Zähler auf das
     // Ende der Arbeit zurücksetzen, damit eine folgende Klassenarbeit mit

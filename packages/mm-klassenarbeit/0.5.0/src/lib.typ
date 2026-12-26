@@ -11,7 +11,7 @@
 
 // ── Die Oberfläche von arbeitsblatt, namentlich weitergereicht ───────────────
 // Genau die Exportliste von @preview/mm-arbeitsblatt:0.5.0 ohne dessen `internal`.
-// Die Fachbausteine (mm-mathe, mm-physik, mm-informatik, mm-operatoren,
+// Die Fachbausteine (mm-mathe, mm-physik, mm-informatik,
 // mm-energie) reicht mm-arbeitsblatt nicht mehr weiter; sie werden bei Bedarf
 // selbst importiert.
 #import "@preview/mm-arbeitsblatt:0.5.0": (
@@ -28,6 +28,4 @@
   set-options, show-expectations, show-materials, show-points-table, show-solutions, teilaufgabe, teilaufgaben,
   // mm-raster, mm-luecken
   flex-area, is-flex-area, kariert, liniert, iaword, insert-a-word, reset-iaword,
-  // alte Funktionsnamen: brechen mit „heißt jetzt" oder „gibt es nicht mehr" ab
-  c_canvas, loesungsmodus, lücke, non-print-pagebreak, print-pagebreak, qrbox, tasks,
 )

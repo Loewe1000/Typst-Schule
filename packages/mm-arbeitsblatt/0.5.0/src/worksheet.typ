@@ -1,8 +1,7 @@
 // worksheet.typ – die Vorlagen `arbeitsblatt` und `arbeitsblatt-einzeln`
 //
-// Signaturen, Docstring-Zeilen der Parameter und die Dictionaries zwischen
-// `// <erzeugt …>` und `// </erzeugt>` schreibt scripts/signaturen.py aus
-// src/internal/parameters.typ. Nicht von Hand ändern.
+// Parameter, Docstrings und die Dictionaries der Optionen müssen zu
+// src/internal/parameters.typ passen.
 
 #import "@preview/codly:1.3.0": codly, codly-init
 #import "@preview/unify:0.8.1": add-unit
@@ -11,11 +10,15 @@
 #import "@preview/mm-luecken:0.5.0": reset-iaword
 #import "internal/check.typ": check-named, check-positional, check-type, check-value
 #import "internal.typ": (
-  bundle-parameter-names, check-worksheet-options, count-pagebreaks, default-header, fail, meta-label, meta-record,
+  bundle-parameter-names, check-worksheet-options, count-pagebreaks, default-header, fail, keeps-enumeration, meta-label, meta-record,
   next-paper, package-name, paper-sizes, preview-all-requested, resolve-margin, resolve-theme, resolve-variants,
   layout-fixes-state, scope-end-label, scope-start-label, scope-state, single-parameter-names, started-state, two-up-end-label, two-up-top-label,
-  variant-path, variant-presets, variant-scope, worksheet-parameters, worksheet-removed, worksheet-renames,
+  variant-path, variant-presets, variant-scope, without-shortcodes, worksheet-parameters, worksheet-removed,
+  worksheet-renames, zone-clearance,
 )
+
+#let inline-title = aufgaben.internal.inline-title
+#let split-if-tall = aufgaben.internal.split-if-tall
 
 // Prüft den Sink einer Vorlage: Positionsargumente, alte und unbekannte Namen.
 // `values` sind die deklarierten Parameter mit ihren Werten; was von der
@@ -58,6 +61,8 @@
   check-worksheet-options(package-name, function, options)
   check-type(package-name, function, "scope", scope, (str, none))
 
+  // `[2. Übungsblatt]` ist für Typst eine Aufzählung; im Kopf zählt der Text.
+  let options = options + (title: inline-title(options.title), class: inline-title(options.class))
   let title = options.title
   let class = options.class
   let paper = options.paper
@@ -67,7 +72,7 @@
   let two-up = options.two-up
   let page-settings = options.page-settings
   let copyright-url = options.copyright-url
-  let custom-header = if options.header == auto { none } else { options.header }
+  let custom-header = if options.header in (auto, none) { none } else { without-shortcodes(options.header) }
   let has-header = options.header != none
 
   // Theme auflösen: `none` = klassische Darstellung wie bis 0.3.x. Ausdrücklich
@@ -215,6 +220,7 @@
     } else {
       custom-header
     }
+    if page-header != none { page-header = without-shortcodes(page-header) }
 
     // Ränder: zuerst `page-settings.margin`, sonst die Ränder der Vorlage
     let page-margin = if "margin" in page-settings.keys() {
@@ -226,10 +232,10 @@
         page-settings.margin
       }
       let values = page-settings.margin
-      let _ = if type(values) == dictionary {
-        values.insert("top", top + header-height)
-      }
-      values
+      // Der eigene Kopf braucht Platz über dem Text, auch bei einem Rand für alle Seiten.
+      if type(values) == dictionary { values + (top: top + header-height) } else if values != auto and header-height > 0pt {
+        (top: top + header-height, rest: values)
+      } else { values }
     } else {
       // Ränder nach print/landscape/duplex. Themes können den oberen und
       // unteren Rand vorgeben (größerer Kopf, Fußzeile mit Seitenzahl).
@@ -293,18 +299,18 @@
         margin: page-margin,
         header: page-header,
         ..if themed("footer", none) != none and print {
-          (footer: (theme.footer)(duplex: duplex), footer-descent: themed("footer-descent", 30%))
+          (footer: without-shortcodes((theme.footer)(duplex: duplex)), footer-descent: themed("footer-descent", 30%))
         },
         ..if themed("background", none) != none {
           let top = if type(page-margin) == dictionary { page-margin.at("top", default: 2.3cm) } else { page-margin }
-          (background: (theme.background)(print: print, margin: page-margin, header-top: top))
+          (background: without-shortcodes((theme.background)(print: print, margin: page-margin, header-top: top)))
         },
         // alle anderen page-settings
         ..{
           let remaining = (:)
           for (key, value) in page-settings.pairs() {
             if key not in ("margin", "header-ascent") {
-              remaining.insert(key, value)
+              remaining.insert(key, if type(value) == content { without-shortcodes(value) } else { value })
             }
           }
           remaining
@@ -403,12 +409,8 @@
         }
       }
 
-      show figure.where(kind: subtask-kind): it => align(
-        left,
-        box(width: 100%, [
-          #it.body
-        ]),
-      )
+      // Eine Teilaufgabe, die länger ist als die Seite, bricht um.
+      show figure.where(kind: subtask-kind): it => align(left, split-if-tall(it.body))
 
       show: codly-init.with()
       codly(display-name: false)
@@ -427,10 +429,15 @@
           aufgabe(title: it.body, large: true)[]
         } else { block(below: 0.75em, it) }
       }
+      set place(clearance: aufgaben.internal.theme-clearance) if theme != none
+      show table.cell: set place(clearance: zone-clearance("unnumbered"))
+      show figure.where(kind: material-kind): set place(clearance: zone-clearance("never"))
+      show figure.caption: set place(clearance: zone-clearance("never"))
       show enum.item: it => context {
         if (
           current-shortcodes() in ("all", "subtasks")
             and not aufgaben.internal.in-solution-state.get()
+            and not keeps-enumeration(it)
         ) {
           teilaufgabe(it.body)
         } else {
@@ -528,7 +535,7 @@
             function,
             "Inhalt zu lang für `two-up` (mehr als "
               + str(column-limit)
-              + " Seiten; Seitenumbrüche in einem `context`-Block lassen sich vorab nicht zählen) – einen solchen Umbruch nach außen ziehen, das Dokument teilen oder `two-up: false` setzen",
+              + " Seiten; Seitenumbrüche in einem `context`-Block lassen sich vorab nicht zählen) – einen solchen Umbruch nach außen ziehen, das Dokument teilen oder `two-up: false` setzen. Steht Material auf eigener Seite, hilft `materials-pagebreak: none`",
           )
         }
 
@@ -679,7 +686,6 @@
 /// - body (content): Inhalt des Blatts
 /// -> content
 #let arbeitsblatt-einzeln(
-  // <erzeugt signatur arbeitsblatt-einzeln>
   title: none,
   class: none,
   header: auto,
@@ -719,12 +725,10 @@
   keywords: (),
   curriculum: (),
   revision: none,
-  // </erzeugt>
   ..deprecated,
   body,
 ) = {
   let options = (
-    // <erzeugt optionen arbeitsblatt-einzeln>
     title: title,
     class: class,
     header: header,
@@ -763,7 +767,6 @@
     keywords: keywords,
     curriculum: curriculum,
     revision: revision,
-    // </erzeugt>
   )
   check-head("arbeitsblatt-einzeln", deprecated, options + (scope: scope), single-parameter-names)
   render-worksheet("arbeitsblatt-einzeln", options, scope, body)
@@ -844,7 +847,6 @@
 /// - body (content): Inhalt des Blatts
 /// -> content
 #let arbeitsblatt(
-  // <erzeugt signatur arbeitsblatt>
   title: none,
   class: none,
   header: auto,
@@ -887,12 +889,10 @@
   keywords: (),
   curriculum: (),
   revision: none,
-  // </erzeugt>
   ..deprecated,
   body,
 ) = {
   let options = (
-    // <erzeugt optionen arbeitsblatt>
     title: title,
     class: class,
     header: header,
@@ -935,7 +935,6 @@
     keywords: keywords,
     curriculum: curriculum,
     revision: revision,
-    // </erzeugt>
   )
   check-head("arbeitsblatt", deprecated, options, bundle-parameter-names)
   // Bündelparameter aus den Optionen einer Fassung herausnehmen

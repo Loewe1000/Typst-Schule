@@ -5,6 +5,16 @@
   worksheet-package,
 )
 
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
+
 /// Die Vorlage für eine Klassenarbeit, Klausur oder einen Test: Kopf mit Logo,
 /// Titel, Datum, Klasse und Lehrkraft, Namensfeld, „Seite x von y“, Aufgaben
 /// mit Punkten und am Ende der Erwartungshorizont. Eine Klassenarbeit ist immer
@@ -170,6 +180,20 @@
   // 1. Sink prüfen, 2. Typen und Werte – beides vor jeder Weitergabe.
   check-exam-names(deprecated, settings)
   check-exam-values(settings)
+
+  // `[2. Klassenarbeit]` und `[15. November 2026]` sind für Typst Aufzählungen;
+  // in Kopf, Dateiname und Info-Tabelle zählt der Text.
+  let (title, subtitle, class, date, teacher) = (title, subtitle, class, date, teacher).map(_titel-inline)
+  settings += (
+    title: title,
+    subtitle: subtitle,
+    class: class,
+    date: date,
+    teacher: teacher,
+    student: _titel-inline(student),
+    name-field: _titel-inline(name-field),
+    info-table: if type(info-table) == array { info-table.map(row => row.map(_titel-inline)) } else { info-table },
+  )
 
   // Zähler ZUERST erhöhen, damit die Nummer der Klassenarbeit stimmt.
   exam-counter.step()

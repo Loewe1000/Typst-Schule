@@ -7,7 +7,7 @@
 #import "@schule/aufgaben:0.5.0" as aufgaben
 #import "@schule/aufgaben:0.5.0": has-solutions, is-print
 #import "internal/check.typ": check-named, check-positional, check-type, check-value
-#import "internal.typ": cetz-canvas, fail, normalize-unit, package-name, to-unit-text, zebra-qrcode
+#import "internal.typ": cetz-canvas, fail, normalize-unit, package-name, to-unit-text, unit-fractions, unknown-unit-code, zebra-qrcode
 
 // Länge, Anteil und ihre Summe sind in Typst drei Typen.
 #let is-relative(value) = type(value) in (length, ratio, relative)
@@ -426,7 +426,14 @@
   check-type(package-name, "qty", "value", value, (str, int, float, content), example: "\"9.81\"")
   check-type(package-name, "qty", "units", units, (str, content), example: "\"m/s^2\"")
   check-type(package-name, "qty", "per", per, str, example: "\"symbol\"")
-  unify-qty(to-unit-text(value), normalize-unit(to-unit-text(units)), per: per)
+  let per = unit-fractions.at(per, default: per)
+  let units = normalize-unit(to-unit-text(units))
+  context {
+    let code = unknown-unit-code(units, per, " #h(0.166667em) ")
+    if code == none { unify-qty(to-unit-text(value), units, per: per) } else {
+      unify-qty(to-unit-text(value), code, rawunit: true, space: "")
+    }
+  }
 }
 
 /// Setzt eine Zahl mit Dezimalkomma und Tausendertrennung.
@@ -462,7 +469,12 @@
   check-named(package-name, "unit", deprecated, removed: unify-removed, allowed: ("per",))
   check-type(package-name, "unit", "units", units, (str, content), example: "\"N/m^2\"")
   check-type(package-name, "unit", "per", per, str, example: "\"symbol\"")
-  unify-unit(normalize-unit(to-unit-text(units)), per: per)
+  let per = unit-fractions.at(per, default: per)
+  let units = normalize-unit(to-unit-text(units))
+  context {
+    let code = unknown-unit-code(units, per, "")
+    if code == none { unify-unit(units, per: per) } else { eval("$" + code + "$") }
+  }
 }
 
 /// Zeichenfläche von cetz mit den Achsen der Schule-Pakete: Teilstriche nach

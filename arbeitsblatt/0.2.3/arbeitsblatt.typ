@@ -14,6 +14,16 @@
 #import "@preview/colorful-boxes:1.4.3": *
 #import "@preview/fancy-units:0.1.1": add-macros, fancy-units-configure, num, qty, unit
 
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
+
 #let print-state = state("print", false)
 #let material-counter = counter("material")
 
@@ -56,6 +66,8 @@
   ..args,
   body,
 ) = {
+  let title = _titel-inline(title)
+  let class = _titel-inline(class)
   // Set document title and authors in metadata
   // Set font and text properties
   set par(justify: true, leading: 0.65em, linebreaks: "optimized")

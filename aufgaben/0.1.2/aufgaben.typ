@@ -1,11 +1,24 @@
 #import "@preview/fontawesome:0.6.0": *
 #import "@preview/gentle-clues:1.2.0": *
 
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
+
 // States
 #let _state_aufgaben = state("aufgaben", ())
 #let _state_current_material_aufgabe = state("current_material_aufgabe", 0)
 #let _state_current_material_index = state("current_material_index", 0)
 #let _state_in_loesung = state("in_loesung", false)
+#let _state_in_teilaufgabe = state("in_teilaufgabe", false)
+// Anzahl Materialien der Aufgabe vor der aktuellen Teilaufgabe
+#let _state_ta_material_vorher = state("ta_material_vorher", 0)
 #let _state_current_aufgabe_index = state("current_aufgabe_index", -1)
 #let _state_options = state(
   "options",
@@ -53,6 +66,38 @@
 // Counter
 #let _counter_aufgaben = counter("aufgaben")
 
+// Ist der Inhalt höher als die Seite? (Bei automatischer Seitenhöhe nie.)
+#let _ist-hoch(platz, inhalt) = {
+  platz.height.pt() != float.inf and measure(block(width: platz.width, inhalt)).height > platz.height
+}
+
+// Rumpf einer umbrechbaren Abbildung: bricht nur um, wenn er höher ist als die
+// Seite. In beiden Fällen derselbe Aufbau, sonst braucht Typst mehr Durchläufe.
+#let _umbrechbar(inhalt) = layout(platz => block(breakable: _ist-hoch(platz, inhalt), inhalt))
+
+// Schätzt aus den Seitenmaßen, ob der Inhalt länger ist als eine Seite.
+#let _laenger-als-seite(inhalt) = {
+  let (breite, hoehe) = (page.width, page.height)
+  if breite == auto or hoehe == auto { return false }
+  if page.flipped { (breite, hoehe) = (hoehe, breite) }
+  measure(block(width: 0.76 * breite, inhalt)).height > 0.8 * hoehe
+}
+
+// Unsichtbar gesetzter Inhalt ("nur"): ohne Umbrüche, die sind dort verboten.
+#let _ohne-umbruch(inhalt) = {
+  show pagebreak: none
+  show colbreak: none
+  inhalt
+}
+
+// Kennt Typst die Stelle schon aus dem vorigen Durchlauf? Sonst liefern
+// Zustände den Startwert oder den Endstand statt des Werts an dieser Stelle.
+#let _stelle-bekannt() = query(selector(here())).len() > 0
+
+// `true` erst hinter einer fertigen Aufgabe.
+#let _state_nach_aufgabe = state("nach_aufgabe", false)
+#let _ausserhalb() = _state_nach_aufgabe.get() and _stelle-bekannt()
+
 // Options management
 /// Aktualisiert die globalen Optionen des Pakets.
 ///
@@ -84,9 +129,7 @@
         breakable: true,
         {
           // Main solutions
-          for l in aufg.loesung.filter(l => l.teil == 0) {
-            l.body
-          }
+          aufg.loesung.filter(l => l.teil == 0).map(l => l.body).join(parbreak())
 
           // Sub-solutions
           if aufg.teile > 0 {
@@ -151,9 +194,7 @@
     )
 
     // Hauptlösung (teil == 0)
-    for l in aufg.loesung.filter(l => l.teil == 0) {
-      l.body
-    }
+    aufg.loesung.filter(l => l.teil == 0).map(l => l.body).join(parbreak())
 
     // Teilaufgaben-Lösungen als Aufzählung
     if aufg.teile > 0 {
@@ -585,14 +626,14 @@
 }
 
 // Material system
-#let show-material(aufg) = {
+#let show-material(aufg, start: 0) = {
   if aufg.materialien.len() > 0 {
     // Set current aufgabe for material numbering
     _state_current_material_aufgabe.update(aufg.nummer)
     block(width: 100%, below: 1em, above: 1.5em, text(14pt, weight: "bold")[Material zu Aufgabe #aufg.nummer]) // Materialüberschrift
     for (index, m) in aufg.materialien.enumerate() {
       // Set current material index (1-based)
-      _state_current_material_index.update(index + 1)
+      _state_current_material_index.update(start + index + 1)
       m.body
     }
   }
@@ -634,8 +675,18 @@
 /// - label (label): Label zur Referenzierung mit `@`. Default: `none`
 /// -> none
 #let material(body, caption: none, label: none) = {
-  let mat = [#figure(
-      align(left, body),
+  let mat = [
+    // Bricht nur um, wenn es höher ist als die Seite; `sticky` hält Inhalt und
+    // Beschriftung zusammen.
+    #show figure.where(kind: "material"): set block(breakable: true)
+    #figure(
+      context {
+        set block(sticky: not _laenger-als-seite(body))
+        align(left, _umbrechbar({
+          set block(sticky: false)
+          body
+        }))
+      },
       caption: caption,
       kind: "material",
       supplement: none,
@@ -644,6 +695,20 @@
     #line(length: 100%, stroke: 0.5pt)
   ]
   context {
+    // Hinter der Aufgabe ist deren Material schon ausgegeben: hier zeigen.
+    let opts = _state_options.get()
+    let alle = _state_aufgaben.get()
+    if opts.materialien in ("sofort", "seiten", "folgend") and opts.loesungen != "nur" and _stelle-bekannt() {
+      if alle.len() == 0 {
+        mat
+      } else if _ausserhalb() and not _state_in_teilaufgabe.get() {
+        let aufg = alle.last()
+        // Spalten- statt Seitenumbruch: wirkt im Seitenfluss gleich, bricht
+        // aber in einem Kasten nicht ab.
+        if opts.materialien == "seiten" { colbreak(weak: true) }
+        show-material((..aufg, materialien: ((body: mat),)), start: aufg.materialien.len())
+      }
+    }
     _state_aufgaben.update(all => {
       if all.len() > 0 {
         all
@@ -704,6 +769,7 @@
   } else {
     panic("aufgabe expects 1 or 2 positional arguments")
   }
+  actual-title = _titel-inline(actual-title)
 
   _counter_aufgaben.step()
   _counter_aufgaben.update(n => (n, 0)) // Reset sublevel to 0
@@ -716,6 +782,7 @@
   if method == "GA" { ic.push(fa-users()) }
   ic += icons
 
+  _state_nach_aufgabe.update(false)
   // Update state
   context {
     let ct_aufgaben = _counter_aufgaben.get().at(0)
@@ -786,7 +853,7 @@
   // Im "nur"-Modus: body unsichtbar layouten, damit loesung()/erwartung() registriert werden
   context {
     if _state_options.get().loesungen == "nur" {
-      if body != none and body != [] { place(hide(body)) }
+      if body != none and body != [] { place(hide(_ohne-umbruch(body))) }
     } else if body != none and body != [] {
       body
     }
@@ -826,6 +893,7 @@
       }
     }
   }
+  _state_nach_aufgabe.update(true)
   // Abstand nach der Aufgabe (nach allem: Workspace, Materialien, Lösungen)
   v(1cm, weak: true)
 }
@@ -858,6 +926,11 @@
     })
   }
   
+  context {
+    let all = _state_aufgaben.get()
+    _state_ta_material_vorher.update(if all.len() > 0 { all.last().materialien.len() } else { 0 })
+  }
+  _state_in_teilaufgabe.update(true)
   // Rendering in separatem context-Block
   context {
     let curr_aufg = _counter_aufgaben.get().at(0)
@@ -877,7 +950,7 @@
       opts.at("punkte-position", default: "ende")
     }
     
-    let ta-enum = enum(
+    let ta-bau(huelle) = enum(
       start: curr_teil,
       numbering: n => context [
         #if item-label != none {
@@ -894,7 +967,7 @@
         }
       ],
       {
-        box(
+        huelle(
           width: 100%,
           {
             align(left, {
@@ -955,18 +1028,46 @@
         )
       },
     )
+    let ta-enum = layout(platz => {
+      let hoch = _ist-hoch(platz, ta-bau(box))
+      block(breakable: hoch, ta-bau(if hoch { block } else { box }))
+    })
+    show figure.where(kind: "teilaufgabe"): set block(breakable: true)
     if label != none [
       #figure(kind: "teilaufgabe", supplement: "Teilaufgabe", ta-enum, numbering: "a)") #if type(label) == std.label { label } else { std.label(label) }
     ] else [
       #figure(kind: "teilaufgabe", supplement: "Teilaufgabe", ta-enum, numbering: "a)")
     ]
   }
+  _state_in_teilaufgabe.update(false)
   context if _state_options.final().loesungen == "sofort" {
     let curr_aufg = _counter_aufgaben.get().at(0)
     let curr_teil = if _counter_aufgaben.get().len() > 1 {
       _counter_aufgaben.get().at(1)
     } else { 0 }
     show-loesungen(curr: true, teil: curr_teil)
+  }
+  // Teilaufgabe nach dem Aufgabenrumpf (z. B. Shortcode `+ …` nach `= Titel`):
+  // Die Ausgabe am Ende von aufgabe() ist schon gelaufen, daher Lösungen
+  // ("folgend") und Materialien dieser Teilaufgabe hier ausgeben.
+  context {
+    let opts = _state_options.get()
+    let all = _state_aufgaben.get()
+    if _ausserhalb() and opts.loesungen != "nur" and all.len() > 0 {
+      if opts.loesungen == "folgend" {
+        show-loesungen(curr: true, teil: _counter_aufgaben.get().at(1, default: 0))
+      }
+      if opts.materialien in ("sofort", "seiten", "folgend") {
+        let aufg = all.last()
+        let vorher = _state_ta_material_vorher.get()
+        let neu = aufg.materialien.slice(calc.min(vorher, aufg.materialien.len()))
+        if neu.len() > 0 {
+          // Spalten- statt Seitenumbruch: bricht in einem Kasten nicht ab.
+          if opts.materialien == "seiten" { colbreak(weak: true) }
+          show-material((..aufg, materialien: neu), start: vorher)
+        }
+      }
+    }
   }
 }
 

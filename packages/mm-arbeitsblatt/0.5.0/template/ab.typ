@@ -10,7 +10,7 @@
   // Bündel-Export (typst compile --features bundle --format bundle):
   // variants: ("print", "digital", "solutions"),
   // Alle Fassungen in der Vorschau: preview-variant: "all" oder im Editor den
-  // System-Input vorschau=alle setzen (Handbuch, „Alle Fassungen in der Vorschau").
+  // System-Input vorschau=alle setzen.
 )
 
 #aufgabe[

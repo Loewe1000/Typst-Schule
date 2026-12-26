@@ -1,7 +1,7 @@
 // klassenarbeit.typ – die Vorlage `klassenarbeit`
 
 #import "internal.typ": (
-  answer-sheets-variant, check-exam-names, check-exam-values, exam-counter, exam-single, variant-state,
+  answer-sheets-variant, check-exam-names, check-exam-values, exam-counter, exam-single, task-package, variant-state,
   worksheet-package,
 )
 
@@ -42,7 +42,7 @@
 /// ```
 ///
 /// - title (str, content, none): Titel im Kopf; auch Dokumenttitel und Dateiname im Bündel
-/// - subtitle (str, content, none): Untertitel unter dem Titel (nur mit Logo)
+/// - subtitle (str, content, none): Untertitel unter dem Titel
 /// - class (str, content, none): Klasse oder Kurs, rechts im Kopf; ein Kürzel wie `"MA-09"` bestimmt mit einem Theme die Fachfarbe
 /// - date (str, content, none): Datum, rechts im Kopf
 /// - teacher (str, content, none): Kürzel oder Name der Lehrkraft, hinter der Klasse
@@ -52,7 +52,7 @@
 /// - name-repeat (bool): Namensfeld im Kopf jeder Seite wiederholen
 /// - info-table (array, none): Tabelle unter dem Namensfeld als Array aus Paaren `(Beschriftung, Wert)`, zum Beispiel `(([Hilfsmittel], [Taschenrechner]),)`; `none` = keine Tabelle
 /// - page-counter (str, none): Seitenzahlen „Seite x von y“: `"restart"` (jede Klassenarbeit beginnt bei 1), `"continuous"` (mehrere Klassenarbeiten einer Datei zählen durch), `none` (keine Seitenzahlen)
-/// - expectations (bool, dictionary): Erwartungshorizont auf einer eigenen Seite am Ende (im Bündel nur im Lösungsdokument). Ein Dictionary schaltet ihn ein und nimmt die Parameter von `show-expectations`: `select`, `blocks`, `grouped`, `achieved`, zum Beispiel `(achieved: true)` für „\_ / X“ zum Eintragen
+/// - expectations (bool, dictionary): Erwartungshorizont auf einer eigenen Seite am Ende (im Bündel nur im Lösungsdokument), sofern die Arbeit `erwartung(…)` enthält. Ein Dictionary schaltet ihn ein und nimmt die Parameter von `show-expectations`: `select`, `blocks`, `grouped`, `achieved`, zum Beispiel `(achieved: true)` für „\_ / X“ zum Eintragen
 /// - answer-sheets (bool, dictionary): Klausurbögen als eigene Fassung `"answer-sheets"`. Ein Dictionary schaltet sie ein und nimmt die Parameter des Bausteins `klausurboegen`, zum Beispiel `(pattern: "lines", stage: "sek-1")`; `title`, `subtitle`, `teacher`, `class`, `date`, `logo` und `subtask-numbering` kommen aus der Klassenarbeit. Mit `results` und `overprint: true` entsteht der Ergebnisdruck
 /// - answer-sheet-pages (bool, dictionary): die Arbeit direkt auf den Klausurbogen setzen (A3 quer, gefaltet; Aufgaben auf den Seiten 1 bis 3). Die Lösung bleibt A4. Ein Dictionary schaltet es ein: `stage`, `continuation`, `points-table`, `points-table-preprinted`, `proposal`, `offset`, `back-page`, `margin`, `header-spacing`, dazu `back-page-tasks` (Aufgaben für Seite 4) und `points-table-subtasks` (`false`: nur Aufgabensummen in der Punktetabelle)
 /// - solutions (str, none): Lösungen: `none`, `"in-place"` (nach jeder Teilaufgabe), `"after-task"` (nach jeder Aufgabe), `"at-end"` (am Dokumentende), `"only"` (nur Lösungen). Die Fassung `"solutions"` setzt immer `"only"`
@@ -171,6 +171,21 @@
   check-exam-names(deprecated, settings)
   check-exam-values(settings)
 
+  // `[2. Klassenarbeit]` und `[15. November 2026]` sind für Typst Aufzählungen;
+  // in Kopf, Dateiname und Info-Tabelle zählt der Text.
+  let inline-title = task-package.internal.inline-title
+  let (title, subtitle, class, date, teacher) = (title, subtitle, class, date, teacher).map(inline-title)
+  settings += (
+    title: title,
+    subtitle: subtitle,
+    class: class,
+    date: date,
+    teacher: teacher,
+    student: inline-title(student),
+    name-field: inline-title(name-field),
+    info-table: if info-table != none { info-table.map(row => row.map(inline-title)) },
+  )
+
   // Zähler ZUERST erhöhen, damit die Nummer der Klassenarbeit stimmt.
   exam-counter.step()
 
@@ -196,6 +211,10 @@
         title-text.trim()
       } else {
         "Klassenarbeit " + str(exam-id)
+      }
+      // Aus dem Titel darf kein Ordner werden: `Test 1/2: Brüche` → `Test 1-2 - Brüche`.
+      if filename == none {
+        base = base.replace(regex(":\\s*"), " - ").replace(regex("[/\\\\]"), "-").replace(regex("[*?\"<>|]"), "").replace(regex(" +"), " ")
       }
 
       let names = if variants == auto { ("print", "solutions") } else { variants }

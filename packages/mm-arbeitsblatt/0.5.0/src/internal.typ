@@ -24,8 +24,8 @@
 //       #import "internal.typ"                          // überdeckt arbeitsblatt.internal
 //
 //   Der Wildcard bindet alles, was src/lib.typ exportiert: die eigenen Namen,
-//   die Bausteine und Aktionen aus aufgaben, die Muster, die
-//   acht Fremdnamen und die abbrechenden Stubs. Das Modul `internal` von
+//   die Bausteine und Aktionen aus aufgaben, die Muster und die
+//   acht Fremdnamen. Das Modul `internal` von
 //   arbeitsblatt wird dabei mitgebunden; klassenarbeit überdeckt es mit seinem
 //   eigenen `internal` und greift in den Implementierungsdateien über den
 //   Modulnamen zu (`worksheet-package.internal.…`).
@@ -108,6 +108,7 @@
 //   callout                  (kind: "info", title: none, accent: auto, breakable: false,
 //                            width: auto, body) => content
 //   setup                    body => content, weitere Show-Regeln
+//   task-icon-fill           color, Farbe des Symbols der Sozialform im Seitenrand (Textfarbe)
 //   task, task-marker, task-marker-width, subtask, solution, solution-heading,
 //   material-heading         wertet aufgaben aus (aufgaben.internal, Abschnitt 4)
 //
@@ -118,6 +119,10 @@
 //   fail(function, message)                 bricht ab mit "arbeitsblatt.<function>: <message>"
 //   plain-text(value)                       Klartext eines Inhalts oder `none`
 //   normalize-unit(value), to-unit-text(value)   Einheiten für unify
+//   unknown-unit-code(value, per, space)    Einheiten, die unify wegließe
+//   without-shortcodes(body), zone-clearance(zone), keeps-enumeration(item)
+//                                           wo Aufzählungen keine Teilaufgaben sind
+//   icon(name, size: 1em, fill: auto)       Symbol eines Kastens (icons.typ)
 //   paper-sizes, next-paper                 Maße A3–A6; nächstgrößeres Format
 //   count-pagebreaks(body)                  ausdrückliche Umbrüche im Inhaltsbaum
 //   resolve-margin(margin)                  (left:, right:, top:, bottom:)
@@ -141,7 +146,12 @@
 
 #import "@preview/cetz:0.4.2": canvas as cetz-canvas
 #import "@preview/zebra:0.1.0": qrcode as zebra-qrcode
+#import "@preview/unify:0.8.1": (
+  _format-unit-from-lists as unify-format, _postfixes as unify-postfixes, _prefixes as unify-prefixes,
+  _replace-unicode-exponents as unify-exponents, _units as unify-units,
+)
 #import "@preview/mm-aufgaben:0.5.0" as aufgaben
+#import "icons.typ": icon
 #import "internal/check.typ": check-named, check-not-empty, check-positional, check-type, check-value, fail as check-fail, fold-name
 #import "internal/parameters.typ": worksheet-parameters
 
@@ -168,6 +178,36 @@
 // die Kurzschreibweise den Wert aus dem Vorlagenaufruf; das spart einen
 // Durchlauf gegenüber dem reinen Lesen aus dem State und liefert dasselbe.
 #let started-state = state("schule/arbeitsblatt/started@1", false)
+
+// Kopfzeile, Tabellen und Kästen: Dort ist eine Aufzählung keine Teilaufgabe.
+// Die Kennung ist ein unsichtbar kleiner Zuschlag auf eine Einstellung, die
+// nur für schwebende Elemente gilt. Anders als ein State steht sie sofort fest,
+// auch beim Messen und in der Kopfzeile.
+//   "never"      nie umwandeln (Kopfzeile, Material)
+//   "in-task"    nur in einer Aufgabe, die im Kasten selbst beginnt
+//   "unnumbered" nur `+`, nicht `2.` (Tabellenzellen)
+#let zone-steps = ("never": 0.001pt, "in-task": 0.002pt, "unnumbered": 0.003pt)
+#let zone-clearance(zone) = 1.5em + zone-steps.at(zone)
+
+/// Ob ein Eintrag einer Aufzählung hier eine Aufzählung bleibt (braucht `context`).
+///
+/// - item (content): `enum.item`
+/// -> bool
+#let keeps-enumeration(item) = {
+  let step = place.clearance.abs
+  if step == zone-steps.never { true } else if step == zone-steps.in-task {
+    not aufgaben.internal.in-task-state.get()
+  } else if step == zone-steps.unnumbered { type(item.at("number", default: auto)) == int } else { false }
+}
+
+/// Inhalt, in dem Aufzählungen Aufzählungen bleiben.
+///
+/// - body (content): Inhalt
+/// -> content
+#let without-shortcodes(body) = {
+  set place(clearance: zone-clearance("never"))
+  body
+}
 
 // Kopfparameter `layout-fixes`, gelesen von `callout`.
 #let layout-fixes-state = state("schule/arbeitsblatt/layout-fixes@1", false)
@@ -198,13 +238,71 @@
   none
 }
 
-/// Schreibweisen, die unify ohne Meldung weglässt, auf seine Namen abbilden.
+/// Schreibweisen, die unify ohne Meldung weglässt, auf seine Namen abbilden:
+/// `Ω`, `€`, Malpunkte (`kg*m`) und Klammern im Nenner (`J/(kg*K)`).
 ///
 /// - value (str): Einheit
 /// -> str
 #let normalize-unit(value) = {
-  value.trim().replace("°C", "dC").replace("Ω", "Ohm").replace("µ", "u").replace("μ", "u")
+  value.trim().replace("°C", "dC").replace("Ω", "Ohm").replace("µ", "u").replace("μ", "u").replace("€", "eur")
+    .replace(regex("/ *\\(([^()]*)\\)"), match => "/" + match.captures.first().trim().split(regex(" *[*·⋅] *| +")).join("/"))
+    .replace(regex(" *[*·⋅] *"), " ")
 }
+
+/// Formelcode einer Einheit, in der ein Teil unify nicht bekannt ist (`Stück`,
+/// `Uhr`, `ct/kWh`), sonst `none`. unify ließe solche Teile ohne Meldung weg;
+/// hier stehen sie als Text (braucht `context`).
+///
+/// - value (str): Einheit, schon mit `normalize-unit` umgeschrieben
+/// - per (str): Bruch wie bei unify
+/// - space (str): Abstand vor der Einheit, als Formelcode
+/// -> str, none
+#let unknown-unit-code(value, per, space) = {
+  let (words, symbols, _, symbol-spaces) = unify-units()
+  let (prefix-words, prefixes) = unify-prefixes()
+  let is-word(part) = part in words or part in prefix-words or part in unify-postfixes or part == "per"
+  if value != "Bit" and lower(value).split(" ").all(part => part == "" or is-word(part)) { return none }
+  // Zeichen einer Kurzschreibweise (`km`, `kWh`) oder `none`
+  let lookup(part) = {
+    if part == "Bit" { return none }
+    if part in symbols { return (code: symbols.at(part), space: symbol-spaces.at(part)) }
+    let letters = part.clusters()
+    for count in range(1, letters.len()) {
+      let (prefix, rest) = (letters.slice(0, count).join(), letters.slice(count).join())
+      if prefix in prefixes and rest in symbols {
+        return (code: prefixes.at(prefix) + symbols.at(rest), space: symbol-spaces.at(rest))
+      }
+    }
+    none
+  }
+  let as-text(part) = "\"" + part.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+  let (numerator, denominator, found-unknown) = ((), (), false)
+  for chunk in unify-exponents(value).replace(regex(" */ *"), "/").split(regex(" +")) {
+    for (index, part) in chunk.split("/").enumerate() {
+      let (name, ..exponent) = part.split("^")
+      let known = lookup(name)
+      let exponent = exponent.at(0, default: none)
+      if known == none { found-unknown = true }
+      if index > 0 {
+        denominator.push((symbol: if known == none { as-text(name) } else { known.code }, exponent: exponent, space: true))
+      } else if known == none and exponent == none and numerator.len() > 0 and numerator.last().at("text", default: none) != none {
+        // Mehrere Wörter bleiben ein Text mit gewöhnlichem Leerzeichen.
+        let words = numerator.pop().text + " " + name
+        numerator.push((symbol: as-text(words), exponent: none, space: true, text: words))
+      } else if known == none {
+        numerator.push((symbol: as-text(name), exponent: exponent, space: true, text: if exponent == none { name }))
+      } else {
+        numerator.push((symbol: known.code, exponent: exponent, space: known.space))
+      }
+    }
+  }
+  if not found-unknown { return none }
+  let plain(entries) = entries.map(entry => (symbol: entry.symbol, exponent: entry.exponent, space: entry.space))
+  unify-format(plain(numerator), plain(denominator), per, " #h(0.166667em) ", space)
+}
+
+// Werte von `per` und ihre Namen bei unify
+#let unit-fractions = (fraction: "fraction", symbol: "\\/", power: "symbol")
 
 /// Wert oder Einheit als Text für unify.
 ///
@@ -370,7 +468,7 @@
   teal: rgb("#0e8a8a"),
 )
 
-// Kastenart → (FontAwesome-Name, Farbe); `auto` = Akzentfarbe des Blatts.
+// Kastenart → (Name des Symbols in icons.typ, Farbe); `auto` = Akzentfarbe des Blatts.
 #let callout-style-table = (
   info: ("circle-info", auto),
   memo: ("thumbtack", auto),
@@ -410,12 +508,17 @@
 
 #let callout-kinds = callout-titles.keys()
 
-/// Symbol und Farbe einer Kastenart, für eigene Themes (Hook `callout`).
+/// Symbol und Farbe einer Kastenart, für eigene Themes (Hook `callout`):
+/// `icon` (Zeichnung in Schriftgröße und Textfarbe), `icon-name` (ihr Name) und `accent`.
 ///
 /// ```typ
 /// callout: (kind: "info", title: none, accent: auto, breakable: false, width: auto, body) => {
 ///   let style = callout-style(kind, worksheet-accent: blue, accent: accent)
-///   block(stroke: (left: 2pt + style.accent), inset: 8pt, breakable: breakable, body)
+///   block(stroke: (left: 2pt + style.accent), inset: 8pt, breakable: breakable, {
+///     text(fill: style.accent, weight: "bold")[#style.icon #title]
+///     parbreak()
+///     body
+///   })
 /// }
 /// ```
 ///
@@ -446,6 +549,7 @@
   let (icon-name, kind-accent) = callout-style-table.at(kind)
   let sheet = if worksheet-accent == auto { subject-accents.MA } else { worksheet-accent }
   (
+    icon: icon(icon-name),
     icon-name: icon-name,
     accent: if accent != auto { accent } else if kind-accent == auto { sheet } else { kind-accent },
   )
@@ -519,6 +623,9 @@
       aufgaben.show-solutions(select: "pending")
     }#aufgaben.internal.pending-label]
   context {
+    // Nummerierte Schritte im Kasten sind keine Teilaufgaben, außer in einer
+    // Aufgabe, die im Kasten steht.
+    set place(clearance: zone-clearance(if aufgaben.internal.in-task-state.get() { "never" } else { "in-task" }))
     let hook = aufgaben.internal.theme-hook("callout")
     if hook == none {
       // Nur weitergeben, was gesetzt ist: sonst gelten die Vorgaben von
@@ -713,6 +820,7 @@
   "background",
   "callout",
   "setup",
+  "task-icon-fill",
   ..aufgaben.internal.theme-hook-names,
 )
 
@@ -783,6 +891,9 @@
     allowed: ("top", "bottom", "inside", "outside"),
     what: "Schlüssel",
   )
+  if "task-icon-fill" in resolved {
+    check-type(package, function, "theme.task-icon-fill", resolved.task-icon-fill, color, example: "blue")
+  }
   for name in ("header", "footer", "background", "callout", "setup", "task", "task-marker", "subtask", "solution", "solution-heading", "material-heading") {
     if name in resolved {
       check-type(package, function, "theme." + name, resolved.at(name), (std.function, none))

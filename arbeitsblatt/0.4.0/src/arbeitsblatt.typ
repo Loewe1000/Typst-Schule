@@ -43,7 +43,27 @@
 #import "@preview/colorful-boxes:1.4.3": *
 #import "@preview/gentle-clues:1.2.0" as _gc
 #import "themes.typ": themes, _theme-aufloesen
+#import "@preview/unify:0.8.1": (
+  _format-unit-from-lists as unify-format, _postfixes as unify-postfixes, _prefixes as unify-prefixes,
+  _replace-unicode-exponents as unify-exponents, _units as unify-units,
+)
 #import "@preview/unify:0.8.1": add-unit, num as unify-num, qty as unify-qty, unit as unify-unit
+
+// Teilaufgabe: bleibt zusammen, solange sie auf eine Seite passt, sonst bricht sie um.
+#let _teilaufgabe-umbruch(inhalt) = layout(platz => {
+  let hoch = platz.height.pt() != float.inf and measure(block(width: platz.width, inhalt)).height > platz.height
+  block(width: 100%, breakable: hoch, inhalt)
+})
+
+// Titel ohne Aufzählung: `[2. Klassenarbeit]` ist für Typst eine Aufzählung mit
+// einem Eintrag; im Titel ist die Zahl Text. Alles andere bleibt unverändert.
+#let _titel-inline(titel) = {
+  if type(titel) != content { return titel }
+  let teile = if titel.has("children") { titel.children } else { (titel,) }
+  let mit-zahl(teil) = teil.func() == enum.item and type(teil.at("number", default: auto)) == int
+  if teile.filter(teil => teil.func() == enum.item).len() != 1 or not teile.any(mit-zahl) { return titel }
+  teile.map(teil => if mit-zahl(teil) { [#str(teil.number). #teil.body] } else { teil }).join()
+}
 
 // Klartext eines Inhalts: [ A] -> " A", [$Omega$] -> "Ω". repr() lieferte für
 // solche Inhalte Strukturtext, den unify nicht kennt - die Einheit fehlte dann still.
@@ -57,10 +77,6 @@
   none
 }
 
-// Schreibweisen, die unify ohne Meldung weglässt, auf seine Namen abbilden.
-#let _unify-einheit(s) = {
-  s.trim().replace("°C", "dC").replace("Ω", "Ohm").replace("µ", "u").replace("μ", "u")
-}
 
 #let _to-unify-str(value) = {
   if type(value) in (str, int, float) {
@@ -76,6 +92,83 @@
     }
   } else {
     repr(value)
+  }
+}
+
+// Schreibweisen, die unify ohne Meldung weglässt, auf seine Namen abbilden.
+#let _unify-einheit(s) = {
+  s.trim().replace("°C", "dC").replace("Ω", "Ohm").replace("µ", "u").replace("μ", "u").replace("€", "eur")
+    .replace(regex("/ *\\(([^()]*)\\)"), treffer => "/" + treffer.captures.first().trim().split(regex(" *[*·⋅] *| +")).join("/"))
+    .replace(regex(" *[*·⋅] *"), " ")
+}
+
+/// Formelcode einer Einheit, in der ein Teil unify nicht bekannt ist (`Stück`,
+/// `Uhr`, `ct/kWh`), sonst `none`. unify ließe solche Teile ohne Meldung weg;
+/// hier stehen sie als Text (braucht `context`).
+///
+/// - value (str): Einheit, schon mit `_unify-einheit` umgeschrieben
+/// - per (str): Bruch wie bei unify
+/// - space (str): Abstand vor der Einheit, als Formelcode
+/// -> str, none
+#let _unbekannte-einheit(value, per, space) = {
+  let (words, symbols, _, symbol-spaces) = unify-units()
+  let (prefix-words, prefixes) = unify-prefixes()
+  let is-word(part) = part in words or part in prefix-words or part in unify-postfixes or part == "per"
+  if lower(value).split(" ").all(part => part == "" or is-word(part)) { return none }
+  // Zeichen einer Kurzschreibweise (`km`, `kWh`) oder `none`
+  let lookup(part) = {
+    if part in symbols { return (code: symbols.at(part), space: symbol-spaces.at(part)) }
+    let letters = part.clusters()
+    for count in range(1, letters.len()) {
+      let (prefix, rest) = (letters.slice(0, count).join(), letters.slice(count).join())
+      if prefix in prefixes and rest in symbols {
+        return (code: prefixes.at(prefix) + symbols.at(rest), space: symbol-spaces.at(rest))
+      }
+    }
+    none
+  }
+  let as-text(part) = "\"" + part.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+  let (numerator, denominator, found-unknown) = ((), (), false)
+  for chunk in unify-exponents(value).replace(regex(" */ *"), "/").split(regex(" +")) {
+    for (index, part) in chunk.split("/").enumerate() {
+      let (name, ..exponent) = part.split("^")
+      let known = lookup(name)
+      let exponent = exponent.at(0, default: none)
+      if known == none { found-unknown = true }
+      if index > 0 {
+        denominator.push((symbol: if known == none { as-text(name) } else { known.code }, exponent: exponent, space: true))
+      } else if known == none and exponent == none and numerator.len() > 0 and numerator.last().at("text", default: none) != none {
+        // Mehrere Wörter bleiben ein Text mit gewöhnlichem Leerzeichen.
+        let words = numerator.pop().text + " " + name
+        numerator.push((symbol: as-text(words), exponent: none, space: true, text: words))
+      } else if known == none {
+        numerator.push((symbol: as-text(name), exponent: exponent, space: true, text: if exponent == none { name }))
+      } else {
+        numerator.push((symbol: known.code, exponent: exponent, space: known.space))
+      }
+    }
+  }
+  if not found-unknown { return none }
+  let plain(entries) = entries.map(entry => (symbol: entry.symbol, exponent: entry.exponent, space: entry.space))
+  unify-format(plain(numerator), plain(denominator), per, " #h(0.166667em) ", space)
+}
+
+#let _qty-text(wert, einheit, named) = {
+  if named.at("rawunit", default: false) { return unify-qty(wert, einheit, ..named) }
+  let einheit = _unify-einheit(einheit)
+  context {
+    let code = _unbekannte-einheit(einheit, named.per, named.at("space", default: " #h(0.166667em) "))
+    if code == none { unify-qty(wert, einheit, ..named) } else {
+      unify-qty(wert, code, ..named, rawunit: true, space: "")
+    }
+  }
+}
+
+#let _unit-text(einheit, named) = {
+  let einheit = _unify-einheit(einheit)
+  context {
+    let code = _unbekannte-einheit(einheit, named.per, "")
+    if code == none { unify-unit(einheit, ..named) } else { eval("$" + code + "$") }
   }
 }
 
@@ -123,8 +216,8 @@
   let named = _named-with-default-per(args.named())
   if positional.len() == 2 {
     let value = _to-unify-str(positional.at(0))
-    let unit = _unify-einheit(_to-unify-str(positional.at(1)))
-    return unify-qty(value, unit, ..named)
+    let unit = _to-unify-str(positional.at(1))
+    return _qty-text(value, unit, named)
   } else {
     return unify-qty(..positional, ..named)
   }
@@ -170,8 +263,8 @@
   let positional = args.pos()
   let named = _named-with-default-per(args.named())
   if positional.len() == 1 {
-    let value = _unify-einheit(_to-unify-str(positional.at(0)))
-    return unify-unit(value, ..named)
+    let value = _to-unify-str(positional.at(0))
+    return _unit-text(value, named)
   } else {
     return unify-unit(..positional, ..named)
   }
@@ -303,6 +396,8 @@
   ..args,
   body,
 ) = {
+  let title = _titel-inline(title)
+  let class = _titel-inline(class)
   // Optionswerte prüfen: Tippfehler sollen auffallen, statt still ein
   // anderes Verhalten zu erzeugen (z. B. Lösungen in der Schülerfassung).
   let _pruefe(name, wert, erlaubt) = assert(
@@ -678,9 +773,7 @@
 
       show figure.where(kind: "teilaufgabe"): it => align(
         left,
-        box(width: 100%, [
-          #it.body
-        ]),
+        _teilaufgabe-umbruch(it.body),
       )
 
       show: codly-init.with()
@@ -1067,6 +1160,8 @@
   ..args,
   body,
 ) = {
+  let title = _titel-inline(title)
+  let class = _titel-inline(class)
   let basis = (
     title: title,
     class: class,
