@@ -3,7 +3,7 @@
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
 #import "@preview/zero:0.5.0": num as zero-num
 #import "internal/check.typ": fail, check-value, show-value
-#import "rounding.typ": round-half-up
+#import "rounding.typ": round-half-up, split-scientific, significant-places
 
 /// SI-Vorsätze mit ihrem Faktor, von groß nach klein.
 #let prefix-factors = (
@@ -33,17 +33,27 @@
   "q": 1e-30, // Quekto
 )
 
-// Einheiten, die einen Vorsatz tragen können.
+// Einheiten, die einen Vorsatz tragen können, mit ihrem Faktor zur SI-Einheit.
 #let prefixable-units = (
-  "m", "g", "s", "A", "K", "mol", "cd", "Hz", "N", "Pa", "J", "W", "C", "V", "F", "ohm", "Ω", "Ω", "S", "Wb", "T", "H",
-  "lm", "lx", "Bq", "Gy", "Sv", "eV", "Wh", "Ah", "VA", "l", "L", "bar", "cal",
+  "m": 1, "g": 1e-3, "s": 1, "A": 1, "K": 1, "mol": 1, "cd": 1, "Hz": 1, "N": 1, "Pa": 1, "J": 1, "W": 1, "C": 1,
+  "V": 1, "F": 1, "ohm": 1, "Ohm": 1, "\u{3a9}": 1, "\u{2126}": 1, "S": 1, "Wb": 1, "T": 1, "H": 1, "lm": 1, "lx": 1,
+  "Bq": 1, "Gy": 1, "Sv": 1, "VA": 1, "Nm": 1, "As": 1, "Vs": 1, "Ws": 1, "rad": 1,
+  "eV": 1.602176634e-19, "Wh": 3600, "Ah": 3600, "cal": 4.184, "l": 1e-3, "L": 1e-3, "bar": 1e5,
 )
 
 // Weitere bekannte Einheiten. Sie sehen zum Teil aus wie Vorsatz und Einheit
-// (min, ha, PS, pH), sind aber keine.
+// (min, ha, PS), sind aber keine. Das Jahr hat 365,25 Tage, `u` ist die atomare
+// Masseneinheit (CODATA 2022).
 #let plain-units = (
-  "kg", "min", "h", "d", "a", "rad", "sr", "t", "u", "ha", "PS", "pH", "dB", "atm", "Torr", "mmHg", "°C", "°", "%", "‰",
+  "1": 1, "kg": 1, "min": 60, "h": 3600, "d": 86400, "a": 31557600, "sr": 1, "°": calc.pi / 180,
+  "t": 1000, "kt": 1e6, "Mt": 1e9, "u": 1.66053906892e-27, "ha": 1e4, "PS": 735.49875,
+  "atm": 101325, "Torr": 101325 / 760, "mmHg": 133.322387415, "Ncm": 1e-2,
+  // Anzahlen
+  "U": 1, "Umdrehungen": 1, "Impulse": 1, "Imp": 1, "Schritte": 1, "Schläge": 1, "€": 1,
 )
+
+// Einheiten ohne festen Faktor: verschobene, logarithmische und Anteile.
+#let factorless-units = ("°C", "pH", "dB", "%", "‰")
 
 /// Prüft, ob ein Vorsatz die Form `"e<n>"` hat (Zehnerpotenz, zum Beispiel `"e14"`).
 ///
@@ -91,13 +101,27 @@
   }
 }
 
-/// Einheit als Text: Text bleibt, einfacher Inhalt (`[m/s]`) wird zu Text,
-/// alles andere (`$Omega$`) liefert `none`.
+/// Einheit als Text: Text bleibt, einfacher Inhalt (`[m/s]`, `[N m]`,
+/// `$m/s^2$`) wird zu Text, alles andere liefert `none`.
 ///
 /// - unit (str, content, none): Einheit
 /// -> str, none
 #let unit-text(unit) = {
-  if type(unit) == str { unit.trim() } else if type(unit) == content and unit.has("text") { unit.text.trim() } else { none }
+  let read(it) = {
+    if type(it) == str { return it }
+    if type(it) != content { return none }
+    let all(parts) = if none in parts { none } else { parts.join("") }
+    if it.func() == [ ].func() { " " } else if it.func() == math.equation { read(it.body) } else if it.func() == math.frac {
+      all(("(", read(it.num), ")/(", read(it.denom), ")"))
+    } else if it.func() == math.attach {
+      if it.fields().keys().any(key => key not in ("base", "t")) { return none }
+      all((read(it.base), "^(", read(it.at("t", default: "1")), ")"))
+    } else if it.func() == super { all(("^(", read(it.body), ")")) } else if it.has("children") { all(it.children.map(read)) } else if it.has("text") {
+      if type(it.text) == str { it.text } else { none }
+    } else if it.has("child") { read(it.child) } else { none }
+  }
+  let source = read(unit)
+  if source == none { none } else { source.trim() }
 }
 
 /// Ist die Einheit zusammengesetzt (`"m/s"`, `"m²"`, `"N m"`)?
@@ -109,24 +133,13 @@
   source != none and source.match(regex("[/·⋅*^²³⁻¹\\s\\d]")) != none
 }
 
-/// Einzelne Einheiten einer zusammengesetzten Einheit ohne Hochzahlen:
-/// `"g/cm³"` liefert `("g", "cm")`.
-///
-/// - unit (str, content, none): Einheit
-/// -> array
-#let unit-components(unit) = {
-  if not is-compound(unit) { return () }
-  unit-text(unit).split(regex("[/·⋅*^²³⁻¹\\s\\d()+\\-]+")).filter(part => part != "")
-}
-
 /// Trennt einen Vorsatz vom Anfang einer Einheit: nur, wenn der Rest eine
 /// bekannte Einheit ist und die ganze Einheit nicht selbst schon eine ist.
-/// Zusammengesetzte Einheiten bleiben ganz.
 ///
-/// - unit (any): Einheit; nur Text wird zerlegt
+/// - unit (any): einfache Einheit; nur Text wird zerlegt
 /// -> array
 #let split-unit-prefix(unit) = {
-  if type(unit) == str and unit not in prefixable-units and unit not in plain-units {
+  if type(unit) == str and unit not in prefixable-units and unit not in plain-units and unit not in factorless-units {
     // Mikrozeichen (U+00B5) und griechisches My (U+03BC) stehen für `u`
     let unit = unit.replace(regex("^[µμ]"), "u")
     for (key, factor) in prefix-factors {
@@ -138,6 +151,73 @@
   (1, unit)
 }
 
+#let superscripts = ("⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-")
+#let unit-token = {
+  let exponent = "\\^\\([-−]?\\d+\\)|\\^?[-−]?\\d+|⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+"
+  regex("^(?:(1)(?:\\s*)(/)|(\\()|(\\))(" + exponent + ")?|(/)|([·⋅*×\\s]+)|([\\p{L}°%‰€]+)(" + exponent + ")?)")
+}
+
+/// Zerlegt eine Einheit in Teile mit Hochzahl: `"kg m/s²"` liefert
+/// `(("kg", 1), ("m", 1), ("s", -2))`. Ein `/` gilt für die nächste Einheit oder
+/// Klammer. Ist der Text keine Einheit, kommt `none` heraus.
+///
+/// - unit (str, content, none): Einheit
+/// -> array, none
+#let unit-parts(unit) = {
+  let rest = unit-text(unit)
+  if rest == none { return none }
+  let power(source) = if source == none { 1 } else {
+    int(source.clusters().map(c => superscripts.at(c, default: c)).join().replace("−", "-").replace(regex("[\\^()]"), ""))
+  }
+  let parts = ()
+  // Offene Klammern als (Vorzeichen der Hochzahl davor, Nummer des ersten Teils)
+  let groups = ()
+  let sign = 1
+  while rest != "" {
+    let found = rest.match(unit-token)
+    if found == none { return none }
+    rest = rest.slice(found.end)
+    let (one, one-slash, open, close, group-power, slash, _, name, own-power) = found.captures
+    if one-slash != none or slash != none { sign = -1 } else if open != none {
+      groups.push((sign, parts.len()))
+      sign = 1
+    } else if close != none {
+      if groups.len() == 0 { return none }
+      let (outer, first) = groups.pop()
+      let factor = outer * power(group-power)
+      parts = parts.enumerate().map(((i, (name, p))) => (name, if i >= first { p * factor } else { p }))
+      sign = 1
+    } else if name != none {
+      parts.push((name, sign * power(own-power)))
+      sign = 1
+    }
+  }
+  if groups.len() > 0 or parts.len() == 0 { none } else { parts }
+}
+
+/// Faktor einer Einheit zur SI-Einheit, Hochzahlen und Nenner mitgerechnet:
+/// `"mA"` → 0,001, `"km/h"` → 1000/3600, `"cm²"` → 10⁻⁴, `"kWh"` → 3 600 000.
+/// Liefert `none` bei einfachen Einheiten ohne festen Faktor (`"°C"`, `"pH"`,
+/// `"dB"`, `"%"`), bei unbekannten und bei Text, der keine Einheit ist. In einer
+/// zusammengesetzten Einheit zählen solche Teile als 1, die übrigen werden
+/// umgerechnet: `"Klicks/min"` → 1/60. `°C` steht dort für eine
+/// Temperaturdifferenz, zählt also wie K.
+///
+/// - unit (str, content, none): Einheit
+/// -> int, float, none
+#let unit-factor(unit) = {
+  let parts = unit-parts(unit)
+  if parts == none { return none }
+  let factor = 1
+  for (name, power) in parts {
+    let (prefix, base) = split-unit-prefix(name)
+    let size = if base in prefixable-units { prefix * prefixable-units.at(base) } else if name in plain-units { plain-units.at(name) } else if parts.len() > 1 { 1 } else { return none }
+    // Negative Hochzahlen als Division, damit 1/0,001 genau 1000 bleibt
+    factor = if power >= 0 { factor * calc.pow(size, power) } else { factor / calc.pow(size, -power) }
+  }
+  factor
+}
+
 /// Faktor des Vorsatzes für die Werte einer Reihe. Bei einer Einheit mit
 /// Hochzahl gilt der Vorsatz mit: `prefix: "c"` vor `"m²"` ist 10⁻⁴.
 ///
@@ -146,30 +226,25 @@
 /// -> int, float
 #let prefix-scale(prefix, unit) = {
   let factor = prefix-factor(prefix)
+  if type(prefix) != str or is-power-prefix(prefix) { return factor }
+  let parts = unit-parts(unit)
+  if parts == none { return factor }
   let source = unit-text(unit)
-  if type(prefix) != str or is-power-prefix(prefix) or source == none { return factor }
-  let found = source.match(regex("^[^/·⋅*^²³⁻¹\\s\\d]+(?:\\^?(\\d)|([²³]))"))
-  if found == none { return factor }
-  let power = if found.captures.at(0) != none { int(found.captures.at(0)) } else if found.captures.at(1) == "²" { 2 } else { 3 }
-  calc.pow(float(factor), power)
+  // „1/s“ und „(m/s)²“: Der Vorsatz steht vor dem Bruch, nicht an der Einheit
+  if source.starts-with(regex("[1(]")) { return factor }
+  let power = parts.first().at(1)
+  if power >= 0 { calc.pow(float(factor), power) } else { 1 / calc.pow(float(factor), -power) }
 }
 
-/// Faktor von der angegebenen Einheit zur Basiseinheit: `"mA"` → 0,001,
-/// `"g"` → 0,001 (Basiseinheit kg). Unverändert (1) bleiben zusammengesetzte
-/// und unbekannte Einheiten sowie die in `fixed` genannten.
+/// Faktor von Vorsatz und Einheit zur SI-Einheit. Einheiten ohne festen Faktor
+/// und unbekannte Einheiten zählen als 1.
 ///
 /// - prefix (none, auto, str): Vorsatz
 /// - unit (str, content, none): Einheit
-/// - fixed (array): Einheiten, die nicht umgerechnet werden
 /// -> int, float
-#let unit-scale(prefix, unit, fixed: ()) = {
-  let source = unit-text(unit)
-  let shown = if source == none { none } else if type(prefix) == str and not is-power-prefix(prefix) { prefix + source } else { source }
-  if shown != none and shown in fixed { return if type(prefix) == str and is-power-prefix(prefix) { prefix-factor(prefix) } else { 1 } }
-  let (factor, base) = split-unit-prefix(source)
-  let mass = if base == "g" { 1e-3 } else { 1 }
-  // Als Bruch 1/1000 gerechnet, damit keine Rundungsreste entstehen
-  prefix-scale(prefix, unit) * factor * mass
+#let unit-scale(prefix, unit) = {
+  let factor = unit-factor(unit)
+  prefix-scale(prefix, unit) * if factor == none { 1 } else { factor }
 }
 
 /// Wählt zu einem Wert den Vorsatz, mit dem er zwischen 1 und 1000 liegt.
@@ -184,7 +259,7 @@
   if type(value) not in (float, int) or value == 0 { return (1, unit) }
   let is-mass = unit == "kg"
   let (current-factor, base-unit) = if is-mass { (1e3, "g") } else { split-unit-prefix(unit) }
-  if base-unit != "" and base-unit not in prefixable-units { return (1, unit) }
+  if base-unit != "" and (base-unit not in prefixable-units or base-unit == "rad") { return (1, unit) }
 
   let base-value = calc.abs(value) * current-factor
   // Große Massen bleiben in kg
@@ -263,18 +338,51 @@
   }
 }
 
+/// Einheitliche Stellenzahl einer Reihe. Berechnet: mindestens zwei Nachkommastellen und
+/// so viele, dass jeder Wert drei geltende Ziffern hat. Eingegebene Zahlen
+/// bekommen genau so viele Stellen wie der genaueste Wert der Reihe (54, 108,
+/// 13,5 → 54,0, 108,0, 13,5). Unter 0,0001 wechselt die Reihe in die wissenschaftliche Schreibweise.
+///
+/// - values (array): Werte der Reihe; leere Zellen und Inhalt zählen nicht
+/// - computed (bool): berechnete Reihe?
+/// -> dictionary
+#let row-format(values, computed: false) = {
+  let sizes = values.filter(value => type(value) in (int, float, decimal)).map(value => calc.abs(float(value)))
+  let largest = calc.max(0, ..sizes)
+  // Rechenreste wie 5e-17 neben normalen Werten sind Nullen
+  let sizes = sizes.filter(size => size > 1e-12 * largest)
+  if sizes.len() == 0 { return (digits: 2, scientific: false) }
+  // Nachkommastellen, wie die Zahl dasteht. Mehr als acht hat niemand
+  // eingegeben: Das ist ein Rechenergebnis wie 2/3 und zählt als berechnet.
+  let given-places(value) = {
+    let shown = str(calc.round(value, digits: 12))
+    let given = if "." in shown { shown.split(".").last().len() } else { 0 }
+    if given > 8 { none } else { given }
+  }
+  if calc.min(..sizes) < 0.9995e-4 {
+    if computed { return (digits: 2, scientific: true) }
+    let places = sizes.map(size => given-places(float(split-scientific(size, 12).mantissa)))
+    return (digits: calc.max(..places.map(given => if given == none { 2 } else { given })), scientific: true)
+  }
+  let places = sizes.map(size => {
+    let given = given-places(size)
+    if given == 0 { 0 } else if computed or given == none { significant-places(size) } else { given }
+  })
+  (digits: calc.max(if computed { 2 } else { 0 }, ..places), scientific: false)
+}
+
 /// Setzt eine Teiltabelle aus Datensätzen gleicher Länge.
 ///
 /// - datasets (array): Datensätze
 /// - row-height (auto, length): Zeilenhöhe
 /// - header (none, array): Kopfzeile über den Wertespalten
-/// - digits (int): Nachkommastellen, wenn der Datensatz keine eigenen nennt
+/// - digits (auto, int): Nachkommastellen, wenn der Datensatz keine eigenen nennt; `auto` = passend zu den Werten
 /// -> content
 #let render-measurement-table(
   datasets,
   row-height: auto,
   header: none,
-  digits: 2,
+  digits: auto,
 ) = [
   // Eingebautes `grid` statt tablex: tablex braucht für seine Positionen
   // mehrere Layout-Durchläufe; in Material oder Lösungen einer Aufgabe
@@ -317,6 +425,8 @@
       // Stellenzahl des Datensatzes, sonst die der Tabelle
       let own-digits = dataset.at("digits", default: auto)
       let dataset-digits = if own-digits == auto or own-digits == none { digits } else { own-digits }
+      let scientific = false
+      if dataset-digits == auto { (digits: dataset-digits, scientific: scientific) = row-format(dataset.values, computed: dataset.at("computed", default: false)) }
       let name = dataset.at("name", default: none)
       let unit = dataset.at("unit", default: none)
 
@@ -338,6 +448,10 @@
         ..dataset.values.map(x => {
           // Leere Zellen leer lassen, Inhalt unverändert setzen, Zahlen formatieren
           if x == none or x == "" { [] } else if type(x) == content { x } else {
+            if scientific and float(x) != 0 {
+              let (mantissa, exponent) = split-scientific(x, dataset-digits)
+              return $#zero-num(str(mantissa), decimal-separator: ",", digits: dataset-digits) dot 10^#exponent$
+            }
             // Eine gerundete Null trägt kein Minus
             let x = if float(round-half-up(x, dataset-digits)) == 0 { 0.0 } else { x }
             $#zero-num(x, decimal-separator: ",", round: (mode: "places", precision: dataset-digits, pad: has-decimals, direction: "nearest"))$

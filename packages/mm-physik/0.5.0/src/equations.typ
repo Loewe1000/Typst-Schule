@@ -3,17 +3,23 @@
 // zugesicherte Schnittstelle.
 #import "@preview/zero:0.5.0": num as zero-num
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
-#import "units.typ": prefix-scale
-#import "rounding.typ": round-half-up, split-scientific, rounds-to-one
+#import "units.typ": prefix-scale, is-compound, superscripts
+#import "rounding.typ": round-half-up, split-scientific, rounds-to-one, significant-places
 #import "internal/check.typ": fail, check-named, check-positional, check-type, check-value
 
 /// Setzt eine Zahl dezimal oder in wissenschaftlicher Schreibweise.
 ///
 /// - value (int, float): die Zahl
 /// - notation (str): `"decimal"` oder `"scientific"`
-/// - digits (int): Nachkommastellen
+/// - digits (auto, int): Nachkommastellen; `auto` = mindestens zwei und so viele, dass drei geltende Ziffern dastehen, sehr kleine und sehr große Zahlen in wissenschaftlicher Schreibweise
 /// -> content, str
-#let format-number(value, notation: "decimal", digits: 2) = {
+#let format-number(value, notation: "decimal", digits: auto) = {
+  if digits == auto {
+    let size = calc.abs(value)
+    let is-whole = size < 1e15 and calc.round(size) >= 1 and calc.abs(size - calc.round(size)) < 1e-10
+    if size != 0 and not is-whole and (size < 0.9995e-4 or size >= 1e7) { notation = "scientific" }
+    digits = if notation == "scientific" { 2 } else { significant-places(value) }
+  }
   if notation == "scientific" {
     let (mantissa, exponent) = split-scientific(value, digits)
     let shown = zero-num(str(mantissa), decimal-separator: ",", digits: digits)
@@ -33,6 +39,13 @@
   }
 }
 
+/// Steht der Betrag gesetzt als 1 da? Dann entfällt der Faktor.
+///
+/// - value (int, float): Zahl
+/// - digits (auto, int): Nachkommastellen
+/// -> bool
+#let shows-one(value, digits) = rounds-to-one(value, if digits == auto { significant-places(value) } else { digits })
+
 /// Setzt eine Einheit; Inhalt bleibt unverändert.
 ///
 /// - unit (str, content, none): die Einheit
@@ -47,6 +60,27 @@
   }
 }
 
+/// Schreibweise einer Einheit in der Gleichung: `"cm^2"` → `"cm²"`,
+/// `"uA"` → `"µA"`, `"ohm"` → `"Ω"`; Inhalt bleibt unverändert.
+///
+/// - unit (str, content, none): die Einheit
+/// -> str, content, none
+#let spell-unit(unit) = {
+  if type(unit) != str { return unit }
+  let raised(digits) = digits.replace("−", "-").clusters().map(c => superscripts.pairs().find(((_, plain)) => plain == c).at(0)).join()
+  unit
+    .replace(regex("\\^\\(?([-−]?\\d+)\\)?"), found => raised(found.captures.at(0)))
+    .replace(regex("(^|[/·⋅*(\\s])u(\\p{L})"), found => found.captures.join("µ"))
+    .replace("ohm", "Ω")
+}
+
+/// Klammert eine Einheit, die schon eine Hochzahl hat, bevor sie noch eine
+/// bekommt: (cm²)².
+///
+/// - unit (str, content): die Einheit
+/// -> str, content
+#let group-unit(unit) = if not is-compound(unit) { unit } else if type(unit) == str { $(upright(#unit))$ } else { $(#unit)$ }
+
 /// Bildet die Einheit eines Koeffizienten als Bruch aus y-Einheit und
 /// x-Einheit (mit Potenz).
 ///
@@ -56,6 +90,7 @@
 /// -> content
 #let combine-units(y-unit, x-unit, x-power: 1) = {
   let make-frac(y, x, power) = {
+    let x = if power == 1 { x } else { group-unit(x) }
     let y-part = if type(y) == content { y } else { $upright(#y)$ }
     let x-part = if type(x) == content { x } else { $upright(#x)$ }
     if power == 1 { $frac(#y-part, #x-part)$ } else { $frac(#y-part, #x-part^#power)$ }
@@ -89,7 +124,7 @@
 /// - x-power (int): Potenz der x-Größe; 0 = konstanter Summand
 /// - notation (str): `"decimal"` oder `"scientific"`
 /// - tolerance (float): Nullschwelle
-/// - digits (int): Nachkommastellen
+/// - digits (auto, int): Nachkommastellen
 /// -> dictionary
 #let format-equation-term(
   coefficient,
@@ -98,13 +133,13 @@
   x-power: 1,
   notation: "decimal",
   tolerance: 1e-10,
-  digits: 2,
+  digits: auto,
 ) = {
-  if calc.abs(coefficient) < tolerance { return (skip: true) }
+  if calc.abs(coefficient) <= tolerance { return (skip: true) }
 
   // Ein Koeffizient, der gerundet 1 oder -1 ist, wird nicht ausgeschrieben.
   let magnitude = calc.abs(coefficient)
-  let is-one = rounds-to-one(magnitude, digits)
+  let is-one = shows-one(magnitude, digits)
   let shown = if is-one { "" } else { format-number(magnitude, notation: notation, digits: digits) }
 
   let term = if x-power == 0 {
@@ -155,20 +190,20 @@
 /// - x-name (content): Variable
 /// - notation (str): `"decimal"` oder `"scientific"`
 /// - tolerance (float): Nullschwelle; ein kleinerer Summand entfällt
-/// - digits (int): Nachkommastellen
+/// - digits (auto, int): Nachkommastellen
 /// -> content
 #let format-simple-equation(
   coefficients,
   x-name: $x$,
   notation: "decimal",
   tolerance: 1e-10,
-  digits: 2,
+  digits: auto,
 ) = {
   let terms = ()
   for (i, k) in coefficients.enumerate() {
-    if calc.abs(k) < tolerance { continue }
+    if calc.abs(k) <= tolerance { continue }
     let power = coefficients.len() - 1 - i
-    let shown = if power > 0 and rounds-to-one(k, digits) { none } else {
+    let shown = if power > 0 and shows-one(k, digits) { none } else {
       format-number(calc.abs(k), notation: notation, digits: digits)
     }
     let term = if power == 0 { $#shown$ } else if power == 1 { $#shown #x-name$ } else { $#shown #x-name^#power$ }
@@ -242,8 +277,9 @@
 /// - format (function): setzt die Gleichung aus den Koeffizienten; benannte Argumente `x-name`, `y-name`, `x-unit`, `y-unit`, `notation`, `tolerance`, `digits`
 /// - coefficient-names (array): Schlüssel der Koeffizienten im Ergebnis
 /// - min-count (int): Mindestzahl gültiger Wertepaare
+/// - powers (none, array): Potenz von x je Koeffizient; ein Summand, der höchstens den Anteil `tolerance` am größten y-Wert hat, entfällt in der Gleichung
 /// - notation (str): `"decimal"` oder `"scientific"`
-/// - tolerance (float): Nullschwelle
+/// - tolerance (float): Nullschwelle, Anteil am größten y-Wert
 /// - caller (str): Name der Regression für Fehlermeldungen
 /// -> dictionary
 #let fit(
@@ -252,6 +288,7 @@
   solve,
   format,
   coefficient-names: (),
+  powers: none,
   min-count: 2,
   notation: "decimal",
   tolerance: 1e-10,
@@ -260,7 +297,7 @@
   let extract(data) = {
     if type(data) == dictionary and "values" in data {
       // Werte mit Vorsatz in die Einheit umrechnen, die in der Gleichung steht
-      let unit = data.at("unit", default: none)
+      let unit = spell-unit(data.at("unit", default: none))
       let factor = prefix-scale(data.at("prefix", default: none), unit)
       let scale(value) = if type(value) in (int, float) and factor != 1 { value * factor } else { value }
       (values: data.values.map(scale), unit: unit, name: data.at("name", default: none))
@@ -294,14 +331,24 @@
   }
 
   let coefficients = solve(pairs)
+  // Nullschwelle bezogen auf die Messwerte: Bei Energien um 1e-19 J oder
+  // Frequenzen um 1e14 Hz sind auch winzige Koeffizienten echte Summanden.
+  let shown = if powers == none { coefficients } else {
+    let x-size = calc.max(..pairs.map(pair => calc.abs(float(pair.at(0)))))
+    let y-size = calc.max(..pairs.map(pair => calc.abs(float(pair.at(1)))))
+    coefficients.zip(powers).map(((k, power)) => {
+      let share = calc.abs(k) * if power == 0 { 1 } else { calc.pow(x-size, power) }
+      if share <= tolerance * y-size { 0 } else { k }
+    })
+  }
   let math-digits(digits) = format(
-    coefficients,
+    shown,
     x-name: if x-data.name == none { $x$ } else { x-data.name },
     y-name: if y-data.name == none { $y$ } else { y-data.name },
     x-unit: x-data.unit,
     y-unit: y-data.unit,
     notation: notation,
-    tolerance: tolerance,
+    tolerance: 0,
     digits: digits,
   )
 
@@ -309,5 +356,5 @@
   for (i, name) in coefficient-names.enumerate() {
     named.insert(name, coefficients.at(i))
   }
-  (math: math-digits(2), math-digits: math-digits, coefficients: named)
+  (math: math-digits(auto), math-digits: math-digits, coefficients: named)
 }

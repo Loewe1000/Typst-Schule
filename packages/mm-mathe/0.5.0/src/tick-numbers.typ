@@ -86,14 +86,15 @@
 }
 
 // Legt alle Zahlen fest. Kasten = (Mitte x, Mitte y, Breite, Höhe).
+// `number(axis, value)` setzt eine Zahl der Achse `"x"` oder `"y"`.
 // Ergebnis: Array aus (box, body). Muss in `context` laufen (`measure`).
 #let place-numbers(size, origin, crossing, x-ticks, y-ticks, number, points, boxes, font-size) = {
   let (width, height) = size
   let (axis-x, axis-y) = origin
   let below = axis-y > 0.3 // unter der x-Achse liegt noch Gitter
   let beside = axis-x > 0.3 // links der y-Achse liegt noch Gitter
-  let extent(value, size) = {
-    let m = measure(text(size: size, number(value)))
+  let extent(axis, value, size) = {
+    let m = measure(text(size: size, number(axis, value)))
     (m.width / 1cm, m.height / 1cm)
   }
 
@@ -102,11 +103,11 @@
   let (x-gap, y-gap) = (spacing(x-ticks), spacing(y-ticks))
   let number-size = font-size
   if x-gap != none {
-    let widest = calc.max(0.01, ..x-ticks.map(((_, value)) => extent(value, number-size).at(0)))
+    let widest = calc.max(0.01, ..x-ticks.map(((_, value)) => extent("x", value, number-size).at(0)))
     number-size = calc.min(number-size, number-size * 0.8 * x-gap / widest)
   }
   if y-gap != none {
-    number-size = calc.min(number-size, number-size * 0.75 * y-gap / extent(0, number-size).at(1))
+    number-size = calc.min(number-size, number-size * 0.75 * y-gap / extent("y", 0, number-size).at(1))
   }
   number-size = calc.max(number-size, 0.65 * font-size)
   let away = 0.12 // Abstand der Zahl von der Achse
@@ -130,9 +131,9 @@
   let numbers = ()
   let (x-left, y-left) = (x-ticks.len(), y-ticks.len())
   for (position, value) in x-ticks {
-    let (w, h) = extent(value, number-size)
+    let (w, h) = extent("x", value, number-size)
     // Bei negativen Zahlen steht die Ziffer unter dem Strich, das Minus links davon
-    let mx = position - if value < 0 and beside { (w - extent(calc.abs(value), number-size).at(0)) / 2 } else { 0 }
+    let mx = position - if value < 0 and beside { (w - extent("x", calc.abs(value), number-size).at(0)) / 2 } else { 0 }
     let my = axis-y - away - h / 2
     let candidates = ((mx, my, w, h),)
     if below {
@@ -148,11 +149,11 @@
     let box = choose(candidates, taken, below and x-left > 3)
     if box == none { x-left -= 1 } else {
       taken.push(box)
-      numbers.push((box: box, body: number(value)))
+      numbers.push((box: box, body: number("x", value)))
     }
   }
   for (position, value) in y-ticks {
-    let (w, h) = extent(value, number-size)
+    let (w, h) = extent("y", value, number-size)
     let left = axis-x - away - w / 2
     let right = axis-x + away + w / 2
     let candidates = ((left, position, w, h),)
@@ -173,11 +174,11 @@
     let box = choose(candidates, taken, beside and y-left > 3)
     if box == none { y-left -= 1 } else {
       taken.push(box)
-      numbers.push((box: box, body: number(value)))
+      numbers.push((box: box, body: number("y", value)))
     }
   }
   if crossing {
-    let (w, h) = extent(0, number-size)
+    let (w, h) = extent("x", 0, number-size)
     let my = axis-y - away - h / 2
     let candidates = ((axis-x - away - w / 2, my, w, h),)
     if below or beside { candidates.push((axis-x + away + w / 2, my, w, h)) }
@@ -185,7 +186,7 @@
     let wide = candidates.map(((x, y, w, h)) => (x, y, 1.6 * w, h))
     let box = choose(wide, taken, below and beside)
     if box != none {
-      numbers.push((box: (box.at(0), box.at(1), w, h), body: number(0)))
+      numbers.push((box: (box.at(0), box.at(1), w, h), body: number("x", 0)))
     }
   }
   (numbers: numbers, size: number-size)

@@ -428,7 +428,7 @@
 /// - width (auto, length): Breite des Koordinatensystems; `auto` = 1cm je Einheit der x-Achse
 /// - height (auto, length): Höhe des Koordinatensystems; `auto` = 1cm je Einheit der y-Achse
 /// - domain (auto, array, dictionary): Achsenbereich `(von, bis)` für beide Achsen oder je Achse als `(x: …, y: …)`; `auto` = `(-5, 5)`, mit `datasets` deren Bereich
-/// - step (auto, int, float, array, dictionary, none): Schrittweite der Teilstriche für beide Achsen oder je Achse als `(x: …, y: …)`; ein Array ist `(Hauptschritt, Nebenschritt)`, `none` = keine Teilstriche, `auto` = 1 (mit `datasets` passend zu deren Bereich) und so viel größer, dass sich die Achsenzahlen nicht überlappen. Bei einem festen Schritt bleiben Zahlen weg, die keinen Platz haben
+/// - step (auto, int, float, array, dictionary, none): Schrittweite der Teilstriche für beide Achsen oder je Achse als `(x: …, y: …)`; ein Array ist `(Hauptschritt, Nebenschritt)`, `none` = keine Teilstriche, `auto` = 1 (mit `datasets` passend zu deren Bereich) und so viel größer, dass sich die Achsenzahlen nicht überlappen. Bei einem festen Schritt bleiben Zahlen weg, die keinen Platz haben. Achsen ab 100000 und unter 0,001 tragen Zahlen der Form a · 10ⁿ
 /// - labels (auto, array): Achsenbeschriftungen `(x-Achse, y-Achse)`; ein Eintrag ist Inhalt, Text, `none` oder `auto` ($x$ und $y$, mit `datasets` deren Name und Einheit)
 /// - grid-lines (none, str, dictionary): Gitterlinien für beide Achsen oder je Achse als `(x: …, y: …)`: `"all"`, `"major"`, `"minor"` oder `none`
 /// - graded-grid (bool): Gitter in zwei Stärken: Linien der Hauptschritte kräftiger, die der Nebenschritte feiner
@@ -620,6 +620,7 @@
   let axis-labels = (:)
   let ticks = (:)
   let decimals = (:)
+  let exponents = (:)
   for (index, axis) in ("x", "y").enumerate() {
     let axis-range = if domains.at(axis) != auto {
       domains.at(axis)
@@ -659,6 +660,14 @@
       2
     }
     decimals.insert(axis, digits)
+
+    // Sehr große und sehr kleine Achsenzahlen stehen als a · 10ⁿ da, mit
+    // derselben Hochzahl an der ganzen Achse; sonst `none`.
+    let largest = calc.max(..axis-range.map(calc.abs))
+    let small-step = tick != auto and is-number(tick.at(0)) and tick.at(0) > 0 and tick.at(0) < 1e-3
+    exponents.insert(axis, if largest >= 1e5 or (largest > 0 and largest < 1e-3) or (small-step and largest < 1e-2) {
+      int(calc.floor(calc.log(largest) + 1e-9))
+    })
   }
   let plot-grid(value) = if value == none { false } else if value == "all" { "both" } else { value }
   let plot-width = if width == auto { calc.abs(ranges.x.at(1) - ranges.x.at(0)) } else { width / 1cm }
@@ -687,9 +696,19 @@
   let major-stroke = if graded-grid { (paint: luma(150), dash: "solid", thickness: 0.7pt) } else { grid-stroke }
   let minor-stroke = if graded-grid { (paint: luma(205), dash: "solid", thickness: 0.4pt) } else { grid-stroke }
 
+  // Achsenzahl als a · 10ⁿ
+  let power-number(value, axis) = {
+    let exponent = exponents.at(axis)
+    // Als Division, weil 10⁻ⁿ keine genaue Gleitkommazahl ist
+    let scaled(value) = if exponent < 0 { value * calc.pow(10.0, -exponent) } else { value / calc.pow(10.0, exponent) }
+    let span = calc.abs(scaled(ranges.at(axis).at(1) - ranges.at(axis).at(0)))
+    let mantissa = calc.round(scaled(value), digits: calc.max(6, int(calc.ceil(-calc.log(span))) + 3))
+    if mantissa == 0 { $0$ } else { $#mantissa dot 10^#exponent$ }
+  }
   // Achsenzahl, wie cetz-plot sie setzt
-  let tick-number(value, digits) = {
-    let rounded = calc.round(value, digits: digits)
+  let tick-number(value, axis) = {
+    if exponents.at(axis) != none { return power-number(value, axis) }
+    let rounded = calc.round(value, digits: decimals.at(axis))
     $#if rounded == 0 { 0 } else { rounded }$
   }
   // Schritte, bei denen sich die Zahlen nicht überlappen. Muss in `context` laufen.
@@ -698,21 +717,22 @@
     let formats = (:)
     for (axis, length) in (x: plot-width, y: plot-height) {
       let extent(value) = {
-        let size = measure(tick-number(value, decimals.at(axis)))
-        if axis == "x" { size.width / 1cm } else { size.height / 1cm }
+        let size = measure(tick-number(value, axis))
+        // Zwischen Zahlen mit Zehnerpotenz mehr Luft, sonst liest man sie zusammen
+        if axis == "x" { size.width / 1cm + if exponents.x == none { 0 } else { 0.12 } } else { size.height / 1cm }
       }
       let tick = ticks.at(axis)
       let axis-range = ranges.at(axis)
-      let format = "float"
+      let format = if exponents.at(axis) == none { "float" } else { value => tick-number(value, axis) }
       if tick == auto {
         let with-data = datasets.len() > 0
-        let start = if with-data { automatic-step(axis-range) } else { 1 }
+        let start = if with-data or exponents.at(axis) != none { automatic-step(axis-range) } else { 1 }
         let step = fitting-step(start, axis-range, length, extent)
         tick = (step, if with-data { none } else { step / 2 })
       } else if not avoid-graphs and is-number(tick.at(0)) and tick.at(0) > 0 {
         let every = number-interval(tick.at(0), axis-range, length, extent)
         if every > 1 {
-          format = value => if calc.rem(int(calc.round(value / tick.at(0))), every) == 0 { tick-number(value, decimals.at(axis)) } else { [] }
+          format = value => if calc.rem(int(calc.round(value / tick.at(0))), every) == 0 { tick-number(value, axis) } else { [] }
         }
       }
       steps.insert(axis, tick)
@@ -902,7 +922,7 @@
       crossing,
       major-ticks(ranges.x, ticks.x, plot-width, crossing),
       major-ticks(ranges.y, ticks.y, plot-height, crossing),
-      value => $#calc.round(value, digits: 6)$,
+      (axis, value) => if exponents.at(axis) == none { $#calc.round(value, digits: 6)$ } else { power-number(value, axis) },
       points-near-axes(if segments == none { () } else { segments }, to-canvas, size, origin),
       boxes,
       text.size,

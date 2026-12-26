@@ -52,18 +52,44 @@
   }
 }
 
+/// Einheit als Text: Text bleibt, einfacher Inhalt (`[m/s]`, `[N m]`,
+/// `$m/s^2$`) wird zu Text, alles andere liefert `none`.
+///
+/// - unit (str, content, none): Einheit
+/// -> str, none
+#let unit-text(unit) = {
+  let read(it) = {
+    if type(it) == str { return it }
+    if type(it) != content { return none }
+    let all(parts) = if none in parts { none } else { parts.join("") }
+    if it.func() == [ ].func() { " " } else if it.func() == math.equation { read(it.body) } else if it.func() == math.frac {
+      all(("(", read(it.num), ")/(", read(it.denom), ")"))
+    } else if it.func() == math.attach {
+      if it.fields().keys().any(key => key not in ("base", "t")) { return none }
+      all((read(it.base), "^(", read(it.at("t", default: "1")), ")"))
+    } else if it.func() == super { all(("^(", read(it.body), ")")) } else if it.has("children") { all(it.children.map(read)) } else if it.has("text") {
+      if type(it.text) == str { it.text } else { none }
+    } else if it.has("child") { read(it.child) } else { none }
+  }
+  let source = read(unit)
+  if source == none { none } else { source.trim() }
+}
+
 /// Faktor des Vorsatzes für die Werte einer Reihe. Bei einer Einheit mit
-/// Hochzahl gilt der Vorsatz mit: `prefix: "c"` vor `"m²"` ist 10⁻⁴.
+/// Hochzahl gilt der Vorsatz mit: `prefix: "c"` vor `"m²"` ist 10⁻⁴,
+/// `prefix: "m"` vor `"s⁻¹"` ist 1000. Rechnet wie `mm-physik`.
 ///
 /// - prefix (none, auto, str): Vorsatz
 /// - unit (str, content, none): Einheit
 /// -> int, float
 #let prefix-scale(prefix, unit) = {
   let factor = prefix-factor(prefix)
-  let source = if type(unit) == str { unit.trim() } else if type(unit) == content and unit.has("text") { unit.text.trim() } else { none }
+  let source = unit-text(unit)
   if type(prefix) != str or is-power-prefix(prefix) or source == none { return factor }
-  let found = source.match(regex("^[^/·⋅*^²³⁻¹\\s\\d]+(?:\\^?(\\d)|([²³]))"))
+  // „1/s“ und „(m/s)²“ passen nicht: Dort steht der Vorsatz vor dem Bruch
+  let found = source.match(regex("^[\\p{L}°%‰€]+(\\^\\([-−]?\\d+\\)|\\^?[-−]?\\d+|⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)"))
   if found == none { return factor }
-  let power = if found.captures.at(0) != none { int(found.captures.at(0)) } else if found.captures.at(1) == "²" { 2 } else { 3 }
-  calc.pow(float(factor), power)
+  let superscripts = ("⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-", "−": "-", "^": "", "(": "", ")": "")
+  let power = int(found.captures.first().clusters().map(c => superscripts.at(c, default: c)).join())
+  if power >= 0 { calc.pow(float(factor), power) } else { 1 / calc.pow(float(factor), -power) }
 }

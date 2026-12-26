@@ -1,13 +1,13 @@
 // Die sechs Regressionen.
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
 #import "internal/check.typ": fail, check-type
-#import "rounding.typ": rounds-to-one
-#import "equations.typ": format-number, format-unit, combine-units, format-equation-term, build-equation, format-simple-equation, check-fit-arguments, fit, has-units
+#import "equations.typ": format-number, shows-one, group-unit, format-unit, combine-units, format-equation-term, build-equation, format-simple-equation, check-fit-arguments, fit, has-units
 
 /// Lineare Regression $y = m x + b$.
 ///
 /// Das Ergebnis ist ein Dictionary:
-/// - `math`: die Gleichung als Inhalt, mit Einheiten, wenn beide Datensätze eine haben
+/// - `math`: die Gleichung als Inhalt, mit Einheiten, wenn beide Datensätze eine haben; Koeffizienten mit mindestens drei geltenden Ziffern
+///   (die Werte bleiben in der Einheit des Datensatzes: V und mA ergeben V/mA)
 /// - `math-digits`: Funktion `digits => content`, dieselbe Gleichung mit anderer Stellenzahl
 /// - `coefficients`: `(m: …, b: …)`, Steigung und Achsenabschnitt; bei Datensätzen mit `prefix` in der Einheit ohne Vorsatz, wie in der Gleichung
 /// - `function`: Funktion `x => y`, zum Beispiel für `graphen`
@@ -22,7 +22,7 @@
 /// - x (dictionary, array, none): x-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
-/// - tolerance (float): Nullschwelle; ein Summand mit kleinerem Koeffizienten entfällt
+/// - tolerance (float): Nullschwelle; ein Summand entfällt, wenn er höchstens diesen Anteil am größten y-Wert hat
 /// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
 #let lineare-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
@@ -51,10 +51,10 @@
     (m, my - m * mx)
   }
 
-  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
+  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: auto) = {
     if has-units(x-unit, y-unit) {
       let terms = (
-        format-equation-term(k.at(0), unit: combine-units(y-unit, x-unit), x-name: x-name, x-power: 1, notation: notation, tolerance: 1e-20, digits: digits),
+        format-equation-term(k.at(0), unit: combine-units(y-unit, x-unit), x-name: x-name, x-power: 1, notation: notation, tolerance: tolerance, digits: digits),
         format-equation-term(k.at(1), unit: format-unit(y-unit), x-name: x-name, x-power: 0, notation: notation, tolerance: tolerance, digits: digits),
       )
       build-equation(y-name, terms.filter(t => not t.skip))
@@ -63,7 +63,7 @@
     }
   }
 
-  let result = fit(x, y, solve, format, coefficient-names: ("m", "b"), min-count: 2, notation: notation, tolerance: tolerance, caller: caller)
+  let result = fit(x, y, solve, format, coefficient-names: ("m", "b"), powers: (1, 0), min-count: 2, notation: notation, tolerance: tolerance, caller: caller)
   let c = result.coefficients
   result.insert("function", x => c.m * x + c.b)
   result
@@ -82,7 +82,7 @@
 /// - x (dictionary, array, none): x-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
-/// - tolerance (float): Nullschwelle; ein Summand mit kleinerem Koeffizienten entfällt
+/// - tolerance (float): Nullschwelle; ein Summand entfällt, wenn er höchstens diesen Anteil am größten y-Wert hat
 /// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
 #let quadratische-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
@@ -116,10 +116,10 @@
     (det-a / det, det-b / det, det-c / det)
   }
 
-  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
+  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: auto) = {
     if has-units(x-unit, y-unit) {
       let terms = (
-        format-equation-term(k.at(0), unit: combine-units(y-unit, x-unit, x-power: 2), x-name: x-name, x-power: 2, notation: notation, tolerance: 1e-20, digits: digits),
+        format-equation-term(k.at(0), unit: combine-units(y-unit, x-unit, x-power: 2), x-name: x-name, x-power: 2, notation: notation, tolerance: tolerance, digits: digits),
         format-equation-term(k.at(1), unit: combine-units(y-unit, x-unit), x-name: x-name, x-power: 1, notation: notation, tolerance: tolerance, digits: digits),
         format-equation-term(k.at(2), unit: format-unit(y-unit), x-name: x-name, x-power: 0, notation: notation, tolerance: tolerance, digits: digits),
       )
@@ -129,7 +129,7 @@
     }
   }
 
-  let result = fit(x, y, solve, format, coefficient-names: ("a", "b", "c"), min-count: 3, notation: notation, tolerance: tolerance, caller: caller)
+  let result = fit(x, y, solve, format, coefficient-names: ("a", "b", "c"), powers: (2, 1, 0), min-count: 3, notation: notation, tolerance: tolerance, caller: caller)
   let c = result.coefficients
   result.insert("function", x => c.a * x * x + c.b * x + c.c)
   result
@@ -149,7 +149,7 @@
 /// - x (dictionary, array, none): x-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
-/// - tolerance (float): Nullschwelle; ein Summand mit kleinerem Koeffizienten entfällt
+/// - tolerance (float): Nullschwelle; ein Summand entfällt, wenn er höchstens diesen Anteil am größten y-Wert hat
 /// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
 #let wurzel-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
@@ -178,7 +178,7 @@
     ((n * szy - sz * sy) / denominator, (sy * sz2 - sz * szy) / denominator)
   }
 
-  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
+  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: auto) = {
     let (a, b) = (k.at(0), k.at(1))
     let a-shown = format-number(a, notation: notation, digits: digits)
     let b-shown = format-number(calc.abs(b), notation: notation, digits: digits)
@@ -195,21 +195,21 @@
       }
 
       let equation = $#y-name = #a-shown #a-unit dot sqrt(#x-name)$
-      if calc.abs(b) >= tolerance {
+      if calc.abs(b) > tolerance {
         let b-unit = format-unit(y-unit)
         equation = if b >= 0 { $#equation + #b-shown #b-unit$ } else { $#equation - #b-shown #b-unit$ }
       }
       equation
     } else {
       let equation = $y = #a-shown sqrt(x)$
-      if calc.abs(b) >= tolerance {
+      if calc.abs(b) > tolerance {
         equation = if b >= 0 { $#equation + #b-shown$ } else { $#equation - #b-shown$ }
       }
       equation
     }
   }
 
-  let result = fit(x, y, solve, format, coefficient-names: ("a", "b"), min-count: 2, notation: notation, tolerance: tolerance, caller: caller)
+  let result = fit(x, y, solve, format, coefficient-names: ("a", "b"), powers: (0.5, 0), min-count: 2, notation: notation, tolerance: tolerance, caller: caller)
   let c = result.coefficients
   result.insert("function", x => if x < 0 { none } else { c.a * calc.sqrt(x) + c.b })
   result
@@ -260,13 +260,13 @@
     (a, calc.exp(b-log))
   }
 
-  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
+  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: auto) = {
     let (a, b) = (k.at(0), k.at(1))
 
     // Ein Koeffizient, der gerundet 1 ist, wird nicht ausgeschrieben.
-    let a-is-one = a > 0 and rounds-to-one(a, digits)
+    let a-is-one = a > 0 and shows-one(a, digits)
     let a-shown = if a-is-one { "" } else { format-number(a, notation: notation, digits: digits) }
-    let b-is-one = rounds-to-one(b, digits)
+    let b-is-one = shows-one(b, digits)
     let b-shown = if b-is-one { "" } else { format-number(b, notation: notation, digits: digits) }
 
     if has-units(x-unit, y-unit) {
@@ -352,12 +352,13 @@
     (calc.exp(a-log), m)
   }
 
-  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
+  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: auto) = {
     let (a, m) = (k.at(0), k.at(1))
-    let a-is-one = rounds-to-one(a, digits)
+    let a-is-one = shows-one(a, digits)
     let m-shown = format-number(m, notation: notation, digits: digits)
 
     if has-units(x-unit, y-unit) {
+      let x-unit = group-unit(x-unit)
       let a-unit = if type(y-unit) == content and type(x-unit) == content {
         $frac(#y-unit, #x-unit^#m-shown)$
       } else if type(y-unit) == content {
@@ -405,7 +406,7 @@
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - degree (int, none): Grad des Polynoms, zum Beispiel `3`; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
-/// - tolerance (float): Nullschwelle; ein Summand mit kleinerem Koeffizienten entfällt
+/// - tolerance (float): Nullschwelle; ein Summand entfällt, wenn er höchstens diesen Anteil am größten y-Wert hat
 /// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
 #let polynom-regression(x: none, y: none, degree: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
@@ -473,7 +474,7 @@
     matrix.map(row => row.last())
   }
 
-  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
+  let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: auto) = {
     if has-units(x-unit, y-unit) {
       let terms = ()
       for i in range(k.len() - 1, -1, step: -1) {
@@ -484,9 +485,9 @@
     } else {
       let terms = ()
       for i in range(k.len() - 1, -1, step: -1) {
-        if calc.abs(k.at(i)) >= tolerance {
+        if calc.abs(k.at(i)) > tolerance {
           let magnitude = calc.abs(k.at(i))
-          let is-one = rounds-to-one(magnitude, digits)
+          let is-one = shows-one(magnitude, digits)
 
           let term = if i == 0 {
             // konstanter Summand: immer zeigen
@@ -515,7 +516,7 @@
   }
 
   let names = range(degree + 1).map(i => "c" + str(i))
-  let result = fit(x, y, solve, format, coefficient-names: names, min-count: degree + 1, notation: notation, tolerance: tolerance, caller: caller)
+  let result = fit(x, y, solve, format, coefficient-names: names, powers: range(degree + 1), min-count: degree + 1, notation: notation, tolerance: tolerance, caller: caller)
   let c = result.coefficients
   result.insert("function", x => {
     let y = 0

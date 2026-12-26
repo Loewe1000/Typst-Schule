@@ -1,7 +1,12 @@
 // Datensätze und Messwerttabelle.
+#import "rounding.typ": clean-number
 #import "zufall.typ": random-deviations
 #import "internal/check.typ": fail, check-named, check-type, check-not-empty, show-value
-#import "units.typ": check-prefix, is-power-prefix, unit-text, unit-components, is-compound, unit-scale, convert-unit, apply-auto-prefix, render-measurement-table
+#import "units.typ": check-prefix, unit-text, is-compound, unit-scale, convert-unit, split-unit-prefix, apply-auto-prefix, render-measurement-table
+
+// Vorgabe von `prefix` in `berechnung`. Eigener Wert statt `auto`, damit ein
+// ausdrücklich geschriebenes `prefix: auto` davon zu unterscheiden ist.
+#let by-unit = metadata("by-unit")
 
 /// Legt eine Messreihe an: eine Zeile der Messwerttabelle, zugleich Eingabe
 /// für `berechnung`, die Regressionen und `graphen` aus `mm-mathe`.
@@ -103,30 +108,36 @@
 
 /// Berechnet eine Messreihe aus einer oder mehreren anderen.
 ///
-/// Die Formel bekommt die Werte in Basiseinheiten (`"mA"` wird zu A, `"cm"` zu
-/// m, `"g"` zu kg) und liefert den Wert in der Basiseinheit des Ergebnisses;
-/// erst danach wird in die Zieleinheit umgerechnet. Eine Formel, die selbst mit
-/// `1e-6` umrechnet, rechnet deshalb doppelt.
+/// Die Formel rechnet durchgehend in SI-Einheiten: Jeder Wert wird vorher aus
+/// seiner Einheit umgerechnet (`"mA"` in A, `"cm²"` in m², `"min"` in s,
+/// `"km/h"` in m/s, `"g/cm³"` in kg/m³, `"kWh"` in J), das Ergebnis danach aus
+/// der SI-Einheit in `unit`. Eine physikalisch richtige Formel braucht deshalb
+/// nie einen Umrechnungsfaktor: Weg in m durch Zeit in s mit `unit: "km/h"` ist
+/// einfach `(s, t) => s / t`. Ein eigener Faktor wie 3,6 oder 60 rechnet doppelt.
 ///
-/// Zusammengesetzte Einheiten (mit `/`, `·`, Leerzeichen oder Hochzahl) bleiben,
-/// wie sie dastehen, und bekommen keinen automatischen Vorsatz. Eine Einheit,
-/// die in einer zusammengesetzten vorkommt, bleibt ebenfalls stehen: Weg in
-/// `"km"` durch Zeit in `"h"` ergibt `"km/h"`, Masse in `"g"` durch Volumen in
-/// `"cm³"` ergibt `"g/cm³"`. Auch `"min"`, `"h"` und unbekannte Einheiten werden
-/// nicht umgerechnet. Leere Zellen der Eingabe ergeben leere Zellen im Ergebnis.
+/// Nicht umgerechnet werden `"°C"`, `"pH"`, `"dB"`, `"%"` und unbekannte
+/// Einheiten. In einer zusammengesetzten Einheit zählen solche Teile als 1, die
+/// bekannten werden umgerechnet: `"Klicks/min"` in Klicks/s. In `"J/(g·°C)"` ist
+/// `°C` damit eine Temperaturdifferenz. Winkel
+/// in `"°"` kommen im Bogenmaß an, passend zu `calc.sin`. `"a"` sind 365,25 Tage,
+/// `"cal"` sind 4,184 J. Zusammengesetzte Einheiten bekommen keinen automatischen
+/// Vorsatz. Leere Zellen der Eingabe ergeben leere Zellen im Ergebnis.
 ///
 /// ```typ
 /// #let t = datensatz((1, 2, 3, 4), name: "Zeit", unit: "s")
 /// #let s = datensatz((2, 8, 18, 32), name: "Weg", unit: "m")
 /// #let v = berechnung((s, t) => s / t, datasets: (s, t), name: "Tempo", unit: "m/s")
 /// #messwerttabelle(t, s, v)
+///
+/// // dieselbe Formel, Ergebnis 7,2 bis 28,8 km/h
+/// #let v = berechnung((s, t) => s / t, datasets: (s, t), name: "Tempo", unit: "km/h")
 /// ```
 ///
 /// - formula (function): Rechenvorschrift mit je einem Argument pro Datensatz, zum Beispiel `(s, t) => s / t`
 /// - datasets (array): ein bis fünf Datensätze, deren Werte die Formel der Reihe nach bekommt
 /// - name (str, content, none): Bezeichnung im Tabellenkopf
 /// - unit (str, content, none): Zieleinheit der berechneten Werte
-/// - prefix (auto, none, str): SI-Vorsatz der Zieleinheit: `auto` = das Paket wählt ihn passend zu den Werten, `none` = keiner, sonst `"k"`, `"m"`, `"u"` … oder `"e14"`
+/// - prefix (auto, none, str): SI-Vorsatz der Zieleinheit. Ohne Angabe bleibt ein Vorsatz in `unit` stehen (`"kWh"`), eine Einheit ohne Vorsatz (`"W"`) bekommt einen passenden; `auto` = das Paket wählt ihn immer passend zu den Werten, auch statt `"kWh"`; `none` = keiner, sonst `"k"`, `"m"`, `"u"` … oder `"e14"`
 /// - error (ratio): zufälliger relativer Fehler, um Messwerte zu simulieren: `5%` streut jeden Wert um höchstens ±5 %
 /// - seed (int): Startwert für `error`; ein anderer Wert ergibt andere Abweichungen
 /// - digits (auto, int): Nachkommastellen; `auto` übernimmt den Wert der Tabelle
@@ -137,7 +148,7 @@
   datasets: (),
   name: none,
   unit: none,
-  prefix: auto,
+  prefix: by-unit,
   error: 0%,
   seed: 1,
   digits: auto,
@@ -188,6 +199,11 @@
   check-not-empty("mm-physik", "berechnung", "name", name, "keine Bezeichnung")
   check-not-empty("mm-physik", "berechnung", "unit", unit, "keine Einheit")
   check-type("mm-physik", "berechnung", "unit", unit, (str, content, none), example: "\"m/s\"")
+  // Ein in `unit` geschriebener Vorsatz bleibt stehen
+  if prefix == by-unit {
+    let source = unit-text(unit)
+    prefix = if source == "kg" or split-unit-prefix(source).at(0) != 1 { none } else { auto }
+  }
   check-prefix("berechnung", prefix, allowed: (auto, none))
   check-type("mm-physik", "berechnung", "error", error, ratio, example: "5%")
   check-type("mm-physik", "berechnung", "seed", seed, int)
@@ -195,25 +211,14 @@
 
   let auto-prefix = prefix == auto and not is-compound(unit) and (unit == none or unit-text(unit) != none)
 
-  // Einheiten, die in einer zusammengesetzten vorkommen, rechnen in sich
-  let fixed = datasets
-    .map(dataset => {
-      let given = dataset.at("prefix", default: none)
-      let source = unit-text(dataset.at("unit", default: none))
-      if source == none { () } else { unit-components(if type(given) == str and not is-power-prefix(given) { given + source } else { source }) }
-    })
-    .flatten()
-  if unit-text(unit) != none {
-    fixed += unit-components(if type(prefix) == str and not is-power-prefix(prefix) { prefix + unit-text(unit) } else { unit })
-  }
-
   // Leere Zellen (zum Ausfüllen) und frei gesetzter Inhalt sind keine Zahlen.
   let is-blank(value) = value == none or value == "" or type(value) == content
 
-  // Schritt 1: Eingabewerte in Basiseinheiten umrechnen
+  // Schritt 1: Eingabewerte in SI-Einheiten umrechnen
   let inputs = datasets.map(dataset => {
-    let factor = unit-scale(dataset.at("prefix", default: none), dataset.at("unit", default: none), fixed: fixed)
-    dataset.values.map(value => if is-blank(value) { none } else { value * factor })
+    let factor = unit-scale(dataset.at("prefix", default: none), dataset.at("unit", default: none))
+    // 15 Ziffern: Beim Zurückrechnen (Schritt 3 rundet auf 13) bleibt 7 genau 7
+    dataset.values.map(value => if is-blank(value) { none } else if factor == 1 { value } else { clean-number(value * factor, significant: 15) })
   })
 
   // Schritt 2: Formel anwenden; eine leere Zelle der Eingabe bleibt leer
@@ -228,8 +233,8 @@
   }
 
   // Schritt 3: Ergebnis in die Zieleinheit umrechnen
-  let target-factor = unit-scale(prefix, unit, fixed: fixed)
-  results = results.map(value => if value == none { none } else { value / target-factor })
+  let target-factor = unit-scale(prefix, unit)
+  results = results.map(value => if value == none { none } else { clean-number(value / target-factor) })
 
   // Schritt 4: zufälliger Fehler
   if error != 0% {
@@ -258,7 +263,7 @@
           if value == none or type(value) == content {
             return value
           }
-          return value / factor
+          return clean-number(value / factor)
         })
         unit = new-unit
       }
@@ -272,6 +277,8 @@
     prefix: if prefix == auto { none } else { prefix },
     values: results,
     digits: digits,
+    // Berechnete Werte zeigt die Tabelle mit mindestens drei geltenden Ziffern
+    computed: true,
   )
 }
 
@@ -291,10 +298,10 @@
 /// - row-height (auto, length): Zeilenhöhe
 /// - header (none, array): Kopfzeile über den Wertespalten, je Spalte ein Eintrag
 /// - width (relative, auto): Breite der Tabelle
-/// - digits (int): Nachkommastellen für Datensätze ohne eigene Angabe
+/// - digits (auto, int): Nachkommastellen für Datensätze ohne eigene Angabe; `auto` = eingegebene Werte wie der genaueste der Reihe, berechnete mit mindestens zwei Stellen und drei geltenden Ziffern; unter 0,0001 in wissenschaftlicher Schreibweise
 /// - ..args (arguments): die Datensätze als Positionsargumente (aus `datensatz`, `messdaten`, `berechnung`); benannte Argumente nimmt der Sink nicht an
 /// -> content
-#let messwerttabelle(count: auto, row-height: auto, header: none, width: 100%, digits: 2, ..args) = {
+#let messwerttabelle(count: auto, row-height: auto, header: none, width: 100%, digits: auto, ..args) = {
   check-named(
     "mm-physik",
     "messwerttabelle",
@@ -335,7 +342,7 @@
   check-type("mm-physik", "messwerttabelle", "row-height", row-height, (length, auto, relative, ratio, fraction), example: "1cm")
   check-type("mm-physik", "messwerttabelle", "header", header, (array, none), example: "([1], [2], [3])")
   check-type("mm-physik", "messwerttabelle", "width", width, (ratio, length, relative, auto), example: "100%")
-  check-type("mm-physik", "messwerttabelle", "digits", digits, int)
+  check-type("mm-physik", "messwerttabelle", "digits", digits, (int, auto))
 
   // Automatischen Vorsatz anwenden
   datasets = datasets.map(dataset => {

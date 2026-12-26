@@ -7,7 +7,7 @@
 // erwartet: potenz a=2 m=3
 // erwartet: polynom c0=1 c3=1 f=9
 // erwartet: 𝑦 = −2𝑥 \+ 3
-// erwartet: 𝑠 = 2 ms ⋅ 𝑡 \+ 0,50 m
+// erwartet: 𝑠 = 2 ms ⋅ 𝑡 \+ 0,500 m
 // erwartet: 𝑡 \+ 0,5000 m
 #import "@preview/mm-physik:0.5.0": datensatz, exponentielle-regression, lineare-regression, polynom-regression, potenz-regression, quadratische-regression, wurzel-regression
 

@@ -42,3 +42,24 @@
 /// - digits (int): Nachkommastellen
 /// -> bool
 #let rounds-to-one(value, digits) = float(round-half-up(calc.abs(value), digits)) == 1.0
+
+/// Nachkommastellen, mit denen eine Zahl mindestens drei geltende Ziffern hat;
+/// nie weniger als zwei: 2,18 → 2, 0,01975 → 4.
+///
+/// - value (int, float): Zahl
+/// -> int
+#let significant-places(value) = if value == 0 { 2 } else { calc.max(2, 2 - split-scientific(value, 2).exponent) }
+
+/// Entfernt Rechenreste: 90,00000000000001 → 90. Gerundet wird auf
+/// `significant` geltende Ziffern.
+///
+/// - value (int, float): Zahl
+/// - significant (int): geltende Ziffern
+/// -> int, float
+#let clean-number(value, significant: 13) = {
+  if type(value) != float or value == 0 or value.is-nan() or value.is-infinite() { return value }
+  let exponent = int(calc.floor(calc.log(calc.abs(value))))
+  if calc.abs(exponent) > 280 { return value }
+  let cleaned = calc.round(value, digits: significant - 1 - exponent)
+  if cleaned == 0 { value } else { cleaned }
+}

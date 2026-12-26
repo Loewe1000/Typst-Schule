@@ -15,7 +15,7 @@
 #assert.eq(rechne((u, i) => u / i, "ohm", ((4, 8), "V"), ((200, 400), "mA")), (20.0, 20.0))
 #assert.eq(rechne((u, i) => u / i, "kohm", ((4,), "V"), ((2,), "mA")), (2.0,))
 #assert.eq(rechne((f, a) => f / a, "Pa", ((10,), "N"), ((0.5,), "m²")), (20.0,))
-#assert.eq(rechne(t => 60 * t, "s", ((2,), "min")), (120.0,))
+#assert.eq(rechne(t => t, "s", ((2,), "min")), (120.0,))
 #assert.eq(rechne((a, b) => a * b, "cm²", ((3,), "cm"), ((4,), "cm")), (12.0,))
 #assert.eq(rechne(n => n / 2, "mol", ((3,), "mol")), (1.5,))
 
@@ -23,7 +23,7 @@
 #let auto-satz(werte, unit) = { let d = berechnung(x => x, datasets: (datensatz(werte),), unit: unit); (d.values.map(w => calc.round(float(w), digits: 9)), d.unit) }
 #assert.eq(auto-satz((1200, 2400), "Pa"), ((1.2, 2.4), "kPa"))
 #assert.eq(auto-satz((0.02, 0.05), "A"), ((20.0, 50.0), "mA"))
-#assert.eq(auto-satz((120, 240), "min"), ((120.0, 240.0), "min"))
+#assert.eq(auto-satz((120, 240), "min"), ((2.0, 4.0), "min"))
 #assert.eq(auto-satz((0.02,), "m²"), ((0.02,), "m²"))
 #assert.eq(auto-satz((0.02,), "mol"), ((20.0,), "mmol"))
 #assert.eq(auto-satz((500,), "rad"), ((500.0,), "rad"))
