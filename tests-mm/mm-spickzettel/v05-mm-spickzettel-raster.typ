@@ -12,7 +12,7 @@
   title: [Physik – Mechanik],
   paper: "a4",
   landscape: true,
-  theme: "modern-blue",
+  theme: "kacheln",
   theme-overrides: (colors: (primary: rgb("#e74c3c")), spacing: (cell: 3mm), sizes: (title: (font-size: 10pt))),
 )
 
@@ -37,7 +37,7 @@
   #cell-grid(direction: "horizontal", dividers: true, gutter: 5mm)[
     #topic(height: 3cm, width: 80%)[#cell[Ohne Reiter]]
   ][
-    #set-theme("warm-sunset")
+    #set-theme("heft")
     #set-theme-overrides(colors: (surface: aqua))
     #topic(title: [Impuls])[#cell(title: "Definition")[$p = m dot v$]]
   ]

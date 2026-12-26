@@ -4,7 +4,7 @@
 // erwartet: Stockwerke
 #import "@preview/mm-spickzettel:0.5.0": *
 
-#let forest = themes.default
+#let forest = themes.classic
 #(forest.colors.primary = rgb("#166534"))
 #(forest.sizes.header = (height: 7mm, font-size: 10pt))
 

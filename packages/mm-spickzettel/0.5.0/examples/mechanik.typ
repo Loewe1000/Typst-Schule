@@ -1,9 +1,12 @@
 // Beispiel: Zusammenfassung zur Mechanik auf A3 quer.
+// Mehrere Zellen stehen einfach untereinander in der Themenbox; Anordnungen
+// wie `cell-rows` sind nur nötig, wenn Linien oder feste Höhen gewünscht sind.
 #import "@preview/mm-spickzettel:0.5.0": *
+
+#set text(lang: "de")
 
 #show: summify.with(
   title: [Physik – Mechanik],
-  theme: "modern-blue",
   // visible: false,   // Lernmodus: Inhalte der Zellen ausblenden
 )
 
@@ -13,22 +16,17 @@
       #section[Gleichförmige Bewegung]
       #cell[$s = v dot t$]
       #section[Gleichmäßig beschleunigte Bewegung]
-      #cell-columns[
+      #cell-columns(height: auto)[
         #cell(title: [Weg], align: center)[$s = 1/2 a t^2$]
       ][
         #cell(title: [Geschwindigkeit], align: center)[$v = a dot t$]
       ]
     ]
   ][
-    #topic(title: [Dynamik])[
-      #section[Newtonsche Gesetze]
-      #cell-rows[
-        #cell[Trägheitsprinzip: ohne Kraft keine Beschleunigung]
-      ][
-        #cell[$F = m dot a$]
-      ][
-        #cell[Actio = Reactio]
-      ]
+    #topic(title: [Dynamik], accent: rgb("#2563eb"))[
+      #cell(title: [Trägheitsprinzip])[Ohne Kraft keine Beschleunigung.]
+      #cell(title: [Grundgesetz], align: center)[$F = m dot a$]
+      #cell(title: [Wechselwirkung])[Actio = Reactio]
     ]
   ]
 ][
