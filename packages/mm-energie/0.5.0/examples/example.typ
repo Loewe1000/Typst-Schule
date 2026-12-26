@@ -19,7 +19,7 @@ Wenn das Diagramm größer dargestellt werden soll, kann die Höhe erhöht werde
 #let more-energies = ("A", "B", "C", "D")
 #energy-sketch(more-energies, height: 5cm)
 
-Hier sehen wir ein höheres Diagramm mit vier Energieniveaus.
+Hier sehen wir ein höheres Diagramm mit vier Energieformen.
 
 = Abstand zwischen Spalten
 
@@ -37,5 +37,5 @@ Auch formatierter Typst-Content ist als Beschriftung möglich:
 #energy-sketch((
   [*kinetisch*],
   [potenziell],
-  [$E_("ges")$],
+  [$E_"ges"$],
 ), gutter: 6pt)

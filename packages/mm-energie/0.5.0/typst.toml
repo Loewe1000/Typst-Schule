@@ -10,4 +10,4 @@ keywords = ["Energiekonto", "Energiebilanz", "Energiebalken", "Physik", "Chemie"
 categories = ["visualization", "components"]
 disciplines = ["education", "physics", "chemistry"]
 compiler = "0.15.0"
-exclude = ["*.pdf", "examples/"]
+exclude = ["examples/", "assets/", "*.pdf"]

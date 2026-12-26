@@ -1,6 +1,6 @@
 #import "@preview/cetz:0.5.2": canvas
-#import "internal/check.typ": fail, check-named, check-value, check-type, check-positional, show-value
-#import "internal.typ": normalize-labels, resolve-layout, resolve-style, energy-column
+#import "internal/check.typ": fail, check-named, check-type, check-positional, show-value
+#import "internal.typ": normalize-labels, resolve-layout, resolve-style, resolve-shares, resolve-fills, energy-column
 
 /// Zeichnet Energiekonten: je Energieform eine karierte Spalte mit Linie und Beschriftung darunter.
 ///
@@ -15,13 +15,13 @@
 /// - labeled (bool): Setzt die Beschriftungen unter die Spalten. Mit `false` bleiben nur die Linien stehen, etwa damit die Klasse die Energieformen selbst einträgt.
 /// - height (length): Höhe des Rasters, größer als `0pt`.
 /// - gutter (length): Abstand zwischen zwei Spalten, mindestens `0pt`.
-/// - values (array, none): Kontostände je Spalte (Zahl oder `none`). Die Säule wird bis `value / max` der Höhe gefüllt; das Raster bleibt sichtbar.
+/// - values (array, none): Kontostände, je Spalte ein Eintrag (Zahl von 0 bis `max` oder `none`). Die Säule wird bis `value / max` der Höhe gefüllt; das Raster bleibt sichtbar.
 /// - max (int, float): Wert, der die volle Höhe füllt, größer als 0.
-/// - fills (array, color, auto): Füllfarbe je Spalte oder eine für alle.
+/// - fills (array, color, auto): Füllfarbe für alle Säulen oder je Spalte eine; `auto` ist Grau.
 /// - label-size (length, auto): Schriftgröße der Beschriftung; `auto` leitet sie aus der Höhe ab.
-/// - line-width (ratio, auto): Länge der Schreiblinie als Anteil der Spaltenbreite (`auto`: wie bisher).
 /// - label-gap (length): Zusätzlicher Abstand zwischen Raster und Beschriftung samt Linie.
-/// - ..deprecated (arguments): Fängt alte Namen ab (`hide-letters`, `gap`) und meldet den neuen; nimmt nichts an.
+/// - line-width (ratio, auto): Länge der Schreiblinie als Anteil der Spaltenbreite; `auto` lässt an beiden Seiten einen kleinen Rand.
+/// - ..unknown (arguments): Fängt unbekannte Namen ab, nimmt nichts an.
 /// -> content
 #let energy-sketch(
   labels,
@@ -34,68 +34,70 @@
   label-size: auto,
   label-gap: 0pt,
   line-width: auto,
-  ..deprecated,
+  ..unknown,
 ) = {
-  // 1. Sink: Positionsargumente, alte Werte, alte und unbekannte Namen
-  check-positional("mm-energie", "energy-sketch", deprecated,
+  let abort = fail.with("mm-energie", "energy-sketch")
+  let check(name, value, expected, example: none) = check-type("mm-energie", "energy-sketch", name, value, expected, example: example)
+
+  check-positional("mm-energie", "energy-sketch", unknown,
     hint: "alle Beschriftungen in ein Array schreiben: `energy-sketch((\"A\", \"B\"))`")
-  let old = deprecated.named()
-  // Alt und neu zugleich: der neue Name ist ein deklarierter Parameter und
-  // landet nicht im Sink; erkennbar ist das nur, wenn er von der Vorgabe abweicht.
-  if "gap" in old and gutter != 0pt {
-    fail("mm-energie", "energy-sketch", "`gap` (alt) und `gutter` (neu) zugleich – nur `gutter` schreiben")
-  }
-  if "hide-letters" in old and labeled != true {
-    fail("mm-energie", "energy-sketch", "`hide-letters` (alt) und `labeled` (neu) zugleich – nur `labeled` schreiben")
-  }
-  if "hide-letters" in old and type(old.at("hide-letters")) == bool {
-    check-value("mm-energie", "energy-sketch", "hide-letters", old.at("hide-letters"), (),
-      renamed: ("true": (labeled: false), "false": (labeled: true)))
-  }
-  check-named("mm-energie", "energy-sketch", deprecated,
-    renamed: ("hide-letters": "labeled", gap: "gutter"),
+  check-named("mm-energie", "energy-sketch", unknown,
     allowed: ("labeled", "height", "gutter", "values", "max", "fills", "label-size", "label-gap", "line-width"))
 
-  // 2. Typen und Wertebereiche
   let labels = normalize-labels(labels)
-  check-type("mm-energie", "energy-sketch", "labeled", labeled, bool)
-  check-type("mm-energie", "energy-sketch", "height", height, length, example: "3cm")
-  if height <= 0pt {
-    fail("mm-energie", "energy-sketch",
-      "`height: " + show-value(height) + "` ist nicht größer als `0pt` – eine positive Länge angeben, zum Beispiel `3cm`")
+  check("labeled", labeled, bool)
+  check("height", height, length, example: "3cm")
+  check("gutter", gutter, length, example: "6pt")
+  check("max", max, (int, float), example: "10")
+  if not max > 0 {
+    abort("`max: " + show-value(max) + "` ist nicht größer als 0 – den Wert der vollen Säule angeben, zum Beispiel `10`")
   }
-  check-type("mm-energie", "energy-sketch", "gutter", gutter, length, example: "6pt")
-  if gutter < 0pt {
-    fail("mm-energie", "energy-sketch",
-      "`gutter: " + show-value(gutter) + "` ist negativ – `0pt` oder eine positive Länge angeben, zum Beispiel `6pt`")
-  }
-
-  check-type("mm-energie", "energy-sketch", "max", max, (int, float), example: "10")
-  if max <= 0 {
-    fail("mm-energie", "energy-sketch",
-      "`max: " + show-value(max) + "` ist nicht größer als 0 – den Wert der vollen Säule angeben, zum Beispiel `10`")
+  let shares = resolve-shares(values, max, labels.len())
+  let fills = resolve-fills(fills, labels.len())
+  check("label-size", label-size, (length, auto), example: "12pt")
+  check("label-gap", label-gap, length, example: "2pt")
+  check("line-width", line-width, (ratio, auto), example: "80%")
+  if line-width != auto and (line-width <= 0% or line-width > 100%) {
+    abort("`line-width: " + show-value(line-width) + "` – einen Anteil über `0%` bis höchstens `100%` angeben, zum Beispiel `80%`")
   }
 
-  let layout = resolve-layout(labels.len(), height, gutter: gutter)
-  layout.label-line-y -= label-gap
-  layout.label-y -= label-gap
-  if line-width != auto {
-    layout.horizontal-margin = layout.bar-width * (1 - line-width / 100%) / 2
-  }
-  let style = resolve-style(layout, label-size: label-size)
-
-  canvas({
-    for (column-index, label) in labels.enumerate() {
-      energy-column(
-        layout,
-        style,
-        column-index,
-        label,
-        labeled: labeled,
-        value: if values == none { none } else { values.at(column-index, default: none) },
-        max: max,
-        fill: if fills == auto { none } else if type(fills) == array { fills.at(column-index, default: none) } else { fills },
-      )
+  // Längen in `em` hängen von der Schriftgröße an dieser Stelle ab.
+  context {
+    let size = height.to-absolute()
+    let gap = gutter.to-absolute()
+    let drop = label-gap.to-absolute()
+    if size <= 0pt {
+      abort("`height: " + show-value(height) + "` ist nicht größer als `0pt` – eine positive Länge angeben, zum Beispiel `3cm`")
     }
-  })
+    for (name, given, length) in (("gutter", gutter, gap), ("label-gap", label-gap, drop)) {
+      if length < 0pt {
+        abort("`" + name + ": " + show-value(given) + "` ist negativ – `0pt` oder eine positive Länge angeben, zum Beispiel `6pt`")
+      }
+    }
+    if label-size != auto and label-size.to-absolute() <= 0pt {
+      abort("`label-size: " + show-value(label-size) + "` ist nicht größer als `0pt` – eine positive Länge angeben, zum Beispiel `12pt`")
+    }
+
+    let layout = resolve-layout(labels.len(), size, gutter: gap)
+    layout.label-line-y -= drop
+    layout.label-y -= drop
+    if line-width != auto {
+      layout.horizontal-margin = layout.bar-width * (1 - line-width / 100%) / 2
+    }
+    let style = resolve-style(layout, label-size: label-size)
+
+    canvas({
+      for (column-index, label) in labels.enumerate() {
+        energy-column(
+          layout,
+          style,
+          column-index,
+          label,
+          labeled: labeled,
+          share: shares.at(column-index),
+          fill: fills.at(column-index),
+        )
+      }
+    })
+  }
 }

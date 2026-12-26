@@ -1,6 +1,5 @@
-// Exportiert werden nur `energy-sketch` und `internal`; `canvas`, `draw` und
-// die alten Unterstrich-Namen sind weg.
-// erwartet: energy-sketch, internal
+// Exportiert wird nur `energy-sketch`; Helfer und CeTZ bleiben im Paket.
+// erwartet: Namen: energy-sketch\.
 #import "@preview/mm-energie:0.5.0" as es
 
-#dictionary(es).keys().sorted().join(", ")
+Namen: #dictionary(es).keys().sorted().join(", ").

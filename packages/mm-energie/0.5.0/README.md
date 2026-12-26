@@ -1,10 +1,15 @@
 # mm-energie
 
-Draw energy accounts as squared columns for worksheets.
+*Draw energy accounts as squared columns for worksheets.*
 
-Energiekonten für Arbeitsblätter in Physik und Chemie: je Energieform eine karierte Spalte mit Beschriftung, in die die Energiebalken eingezeichnet werden.
+Mit mm-energie zeichnen Sie Energiekonten für Arbeitsblätter in Physik und
+Chemie: je Energieform eine karierte Spalte mit Schreiblinie und Beschriftung.
+Die Spalten bleiben leer, damit die Klasse die Energiebalken selbst einträgt,
+oder das Paket füllt sie bis zu den Werten, die Sie angeben.
 
-## Verwendung
+![Drei leere karierte Spalten nebeneinander, darunter die Beschriftungen E kin, E pot und E ges](assets/bild-1.png)
+
+## Schnellstart
 
 ```typ
 #import "@preview/mm-energie:0.5.0": energy-sketch
@@ -12,36 +17,63 @@ Energiekonten für Arbeitsblätter in Physik und Chemie: je Energieform eine kar
 #energy-sketch(($E_"kin"$, $E_"pot"$, $E_"ges"$))
 ```
 
-Die Beschriftungen stehen in einem Array und können Text, Formeln oder Inhalt sein. Mit `none` bleibt eine Spalte unbeschriftet.
+Die Beschriftungen stehen in einem Array und können Text, Formeln oder anderer
+Inhalt sein. Mit `none` bleibt eine Spalte unbeschriftet, mit `labeled: false`
+bleiben alle Schreiblinien leer.
 
-## Optionen
+## Gefüllte Säulen
+
+`values` nennt je Spalte den Kontostand, `max` den Wert der vollen Säule. Im
+Beispiel hat ein Körper 4 J kinetische und 3 J potenzielle Energie, zusammen
+also 7 J:
 
 ```typ
 #import "@preview/mm-energie:0.5.0": energy-sketch
 
 #energy-sketch(
   ($E_"kin"$, $E_"pot"$, $E_"ges"$),
-  labeled: false,  // true: Beschriftungen zeigen, false: weglassen
-  height: 5cm,     // Höhe des Rasters (immer 10 Zeilen)
-  gutter: 6pt,     // Abstand zwischen den Spalten
-  values: (4, 7, 3),          // optional: Säulen bis value/max füllen
-  max: 10,                    // Wert der vollen Säule
-  fills: (blue, red, green),  // optional: Farbe je Spalte oder eine für alle
-  label-size: 10pt,           // optional: Schriftgröße der Beschriftung
-  label-gap: 2pt,             // optional: Abstand Raster–Beschriftung
-  line-width: 80%,            // optional: Länge der Schreiblinie
+  values: (4, 3, 7),
+  max: 10,
+  fills: (blue, red, green),
+  height: 5cm,
+  gutter: 6pt,
 )
 ```
 
-Mit `energy-sketch.with(height: 2cm)` lassen sich Voreinstellungen für ein ganzes Blatt festlegen.
+![Drei Spalten mit Säulen: E kin blau bis 4, E pot rot bis 3 und E ges grün bis 7 von zehn Kästchen](assets/bild-2.png)
 
-## Öffentliche Namen
+Jede Spalte hat zehn Kästchen in der Höhe, bei `max: 10` steht ein Kästchen
+also für 1 J. Die Werte liegen zwischen 0 und `max`. Negative Werte lehnt das
+Paket mit einer Meldung ab, weil die Säulen bei 0 beginnen: Wählen Sie das
+Nullniveau der potenziellen Energie so, dass kein Wert negativ wird. Mit `none`
+bleibt eine Spalte leer. Das Paket rechnet nicht nach, ob die Summe stimmt.
 
-`energy-sketch`. Das Untermodul `internal` enthält Helfer ohne zugesicherte Schnittstelle.
+## Optionen
+
+| Parameter | Vorgabe | Bedeutung |
+| --- | --- | --- |
+| `labeled` | `true` | Beschriftungen zeigen (`true`) oder weglassen (`false`) |
+| `height` | `3cm` | Höhe des Rasters, immer zehn Kästchen; die Breite einer Spalte ist vier Kästchen |
+| `gutter` | `0pt` | Abstand zwischen den Spalten |
+| `values` | `none` | Kontostände, je Spalte eine Zahl von 0 bis `max` oder `none` |
+| `max` | `10` | Wert der vollen Säule |
+| `fills` | `auto` | eine Farbe für alle Säulen oder je Spalte eine; `auto` ist Grau |
+| `label-size` | `auto` | Schriftgröße der Beschriftung; `auto` richtet sich nach der Höhe |
+| `label-gap` | `0pt` | zusätzlicher Abstand zwischen Raster und Beschriftung |
+| `line-width` | `auto` | Länge der Schreiblinie als Anteil der Spaltenbreite, zum Beispiel `80%` |
+
+Die Spalten sind schmal, deshalb passen vor allem kurze Beschriftungen. Bei
+längeren Wörtern helfen eine größere `height`, mehr `gutter` oder eine kleinere
+`label-size`. Stößt eine Beschriftung bei kleiner Höhe oben an das Raster,
+rückt `label-gap` sie nach unten.
+
+Mit `#let energy-sketch = energy-sketch.with(height: 4cm)` legen Sie eine
+Voreinstellung für das ganze Blatt fest.
 
 ## Schriften
 
-Das Paket nutzt die Schrift des Dokuments und braucht keine Zusatzschriften. Es verwendet intern CeTZ (`@preview/cetz`), das beim ersten Import automatisch geladen wird.
+Das Paket nutzt die Schrift des Dokuments und braucht keine Zusatzschriften. Es
+zeichnet mit CeTZ (`@preview/cetz`), das Typst beim ersten Import selbst lädt.
 
 ## Lizenz
 

@@ -11,12 +11,13 @@
 /// Endstand und filtert nach der Nummer seines Blocks.
 #let words = state("schule/insert-a-word/words@1", ())
 
-/// Zählt die Lückentexte des Dokuments. Während der Rumpf des n-ten Blocks
-/// gesetzt wird, steht der Zähler auf n; darüber finden Wörter ihren Block.
+/// Zählt die Lückentexte des Dokuments. Der n-te Block hebt den Zähler auf n.
 #let block-counter = counter("schule/insert-a-word/block-counter@1")
 
-/// Ob die Lücken des laufenden Blocks gleich breit sind (`uniform-blanks`).
-#let uniform = state("schule/insert-a-word/uniform@1", false)
+/// Die gerade offenen Blöcke, der innerste zuletzt, je `(number, uniform)`, und
+/// ihre fortlaufende Zahl. Darüber finden Wörter ihren Block; ein Wort außerhalb
+/// eines Blocks bleibt eine Lücke ohne Eintrag in einer Wortbank.
+#let open-blocks = state("schule/insert-a-word/open-blocks@1", (count: 0, open: ()))
 
 /// Zählerstand zu Beginn des laufenden Dokuments (`reset-iaword`). Die
 /// Mischreihenfolge hängt an der Nummer des Blocks im Dokument, nicht an der

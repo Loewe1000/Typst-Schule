@@ -16,9 +16,7 @@
 #let _validate-energy-sketch-options(hide-letters, height, gap) = {
   assert(type(hide-letters) == bool, message: "`hide-letters` muss ein bool sein.")
   assert(type(height) == length, message: "`height` muss eine Länge sein.")
-  assert(height > 0pt, message: "`height` muss größer als 0pt sein.")
   assert(type(gap) == length, message: "`gap` muss eine Länge sein.")
-  assert(gap >= 0pt, message: "`gap` muss größer oder gleich 0pt sein.")
 }
 
 #let _resolve-layout(column-count, height, gap: 0pt, rows: _energy-sketch-rows) = {
@@ -140,18 +138,26 @@
   let energy-names = _normalize-energy-names(energy-name)
   _validate-energy-sketch-options(hide-letters, height, gap)
 
-  let layout = _resolve-layout(energy-names.len(), height, gap: gap)
-  let style = _resolve-style(layout)
+  // Längen in `em` hängen von der Schriftgröße an dieser Stelle ab.
+  context {
+    let height = height.to-absolute()
+    let gap = gap.to-absolute()
+    assert(height > 0pt, message: "`height` muss größer als 0pt sein.")
+    assert(gap >= 0pt, message: "`gap` muss größer oder gleich 0pt sein.")
 
-  canvas({
-    for (column-index, label) in energy-names.enumerate() {
-      _draw-energy-column(
-        layout,
-        style,
-        column-index,
-        label,
-        hide-letters: hide-letters,
-      )
-    }
-  })
+    let layout = _resolve-layout(energy-names.len(), height, gap: gap)
+    let style = _resolve-style(layout)
+
+    canvas({
+      for (column-index, label) in energy-names.enumerate() {
+        _draw-energy-column(
+          layout,
+          style,
+          column-index,
+          label,
+          hide-letters: hide-letters,
+        )
+      }
+    })
+  }
 }

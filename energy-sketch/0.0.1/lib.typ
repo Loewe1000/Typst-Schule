@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.3.1": *
+#import "@preview/cetz:0.5.2": *
 
 #let energy-sketch(energy-name, hide-letters: false, height: 3cm) = {
   let step = height / 10
@@ -25,7 +25,7 @@
         content(
           (width * bar + (width / 2), -1),
           [#text(16pt, weight: "bold", align(center)[#energy-name.at(bar, default: "")])],
-          anchor: "bottom",
+          anchor: "south",
         )
       }
     }

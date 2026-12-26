@@ -1,7 +1,7 @@
 #import "@schule/random:0.0.1": shuffle
 #import "@schule/aufgaben:0.5.0": has-solutions
 #import "internal/check.typ": fail, check-named, check-type, check-positional, fold-name
-#import "internal.typ": words, block-counter, uniform, start, palette, blank-padding, blank-stroke, solution-fill
+#import "internal.typ": words, block-counter, open-blocks, start, palette, blank-padding, blank-stroke, solution-fill
 
 /// Beginnt die Zählung der Lückentexte neu, zum Beispiel zu Beginn jeder
 /// Fassung eines Bündels. Die Wortlisten bleiben getrennt, gemischt wird wie
@@ -29,15 +29,18 @@
 /// -> content
 #let iaword(body) = {
   context {
-    let position = block-counter.get() // Nummer des laufenden Blocks
-    words.update(entries => {
-      entries.push((position.at(0), body)) // (Blocknummer, Wort) anhängen
-      entries
-    })
+    // Innerster offener Block
+    let block = open-blocks.get().open.last(default: (number: none, uniform: false))
+    if block.number != none {
+      words.update(entries => {
+        entries.push((block.number, body)) // (Blocknummer, Wort) anhängen
+        entries
+      })
+    }
 
     // Lückenbreite: nach dem eigenen Wort oder nach dem längsten des Blocks
-    let width = if uniform.get() {
-      let entries = words.final().filter(entry => entry.at(0) == position.at(0))
+    let width = if block.uniform {
+      let entries = words.final().filter(entry => entry.at(0) == block.number)
       if entries.len() > 0 {
         calc.max(..entries.map(entry => measure(entry.at(1)).width)) + blank-padding
       } else {
@@ -146,9 +149,6 @@
   }
   check-type("insert-a-word", "insert-a-word", "uniform-blanks", uniform-blanks, bool)
 
-  // Lückenbreite für die `iaword` dieses Blocks merken
-  uniform.update(uniform-blanks)
-
   context {
     let position = block-counter.get().at(0) // Zählerstand vor diesem Block
     let seed = position - start.get()
@@ -174,9 +174,15 @@
       )
     }
 
-    block-counter.step() // ab hier läuft der Rumpf unter der neuen Nummer
+    block-counter.step()
   }
+  // Nummer und Lückenbreite für die `iaword` dieses Blocks merken
+  open-blocks.update(all => (
+    count: all.count + 1,
+    open: all.open + ((number: all.count + 1, uniform: uniform-blanks),),
+  ))
 
   set par(leading: leading)
   body
+  open-blocks.update(all => (count: all.count, open: all.open.slice(0, -1)))
 }

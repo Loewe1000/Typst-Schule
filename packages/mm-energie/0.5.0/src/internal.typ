@@ -1,8 +1,5 @@
-// Interne Helfer von mm-energie. Keine zugesicherte Schnittstelle:
-// Namen und Gestalt dürfen sich in jeder Version ändern.
-//
-// Importe stehen in den Funktionsrümpfen, damit das Modul `internal` nur die
-// elf Helfer trägt und weder `draw` (CeTZ) noch die Prüffunktionen weiterreicht.
+#import "@preview/cetz:0.5.2": draw
+#import "internal/check.typ": fail, check-type, show-value
 
 /// Zahl der Rasterzeilen je Spalte.
 #let rows = 10
@@ -23,7 +20,6 @@
 /// - labels (array): Beschriftungen der Spalten
 /// -> array
 #let normalize-labels(labels) = {
-  import "internal/check.typ": fail, check-type
   check-type("mm-energie", "energy-sketch", "labels", labels, array,
     example: "(\"A\", \"B\")")
   if labels.len() == 0 {
@@ -31,6 +27,70 @@
       "`labels` ist leer – mindestens eine Beschriftung angeben, zum Beispiel `(\"A\", \"B\")`")
   }
   labels
+}
+
+/// Zahl der Einträge mit passendem Wort.
+///
+/// - count (int): Anzahl
+/// - singular (str): Wort für genau einen Eintrag
+/// - plural (str): Wort für alle anderen Anzahlen
+/// -> str
+#let counted(count, singular, plural) = str(count) + " " + if count == 1 { singular } else { plural }
+
+/// Prüft die Kontostände und rechnet sie in Anteile der vollen Säule um.
+///
+/// - values (array, none): Kontostände, je Spalte eine Zahl oder `none`
+/// - max (int, float): Wert der vollen Säule
+/// - column-count (int): Zahl der Spalten
+/// -> array
+#let resolve-shares(values, max, column-count) = {
+  let abort = fail.with("mm-energie", "energy-sketch")
+  check-type("mm-energie", "energy-sketch", "values", values, (array, none), example: "(4, 3, 7)")
+  if values == none { return (0,) * column-count }
+  if values.len() != column-count {
+    abort("`values` hat " + counted(values.len(), "Eintrag", "Einträge") + " bei "
+      + counted(column-count, "Spalte", "Spalten") + " – je Spalte einen Wert angeben, `none` lässt eine Spalte leer")
+  }
+  values.map(value => {
+    if value == none { return 0 }
+    if type(value) not in (int, float) {
+      abort("`values` enthält `" + show-value(value) + "` – je Spalte eine Zahl oder `none` angeben")
+    }
+    if value < 0 {
+      abort("`values` enthält den negativen Wert `" + show-value(value)
+        + "` – die Säulen beginnen bei 0; das Nullniveau so wählen, dass alle Werte mindestens 0 sind")
+    }
+    if value > max {
+      abort("`values` enthält `" + show-value(value) + "`, die volle Säule ist aber `max: " + show-value(max)
+        + "` – `max` mindestens so groß wie den größten Wert wählen")
+    }
+    value / max
+  })
+}
+
+/// Prüft die Füllfarben und liefert je Spalte eine.
+///
+/// - fills (array, color, auto): eine Farbe für alle oder je Spalte eine; `none` und `auto` stehen für Grau
+/// - column-count (int): Zahl der Spalten
+/// -> array
+#let resolve-fills(fills, column-count) = {
+  let gray = luma(200)
+  check-type("mm-energie", "energy-sketch", "fills", fills, (array, color, auto), example: "blue")
+  if fills == auto { return (gray,) * column-count }
+  if type(fills) == color { return (fills,) * column-count }
+  if fills.len() != column-count {
+    fail("mm-energie", "energy-sketch",
+      "`fills` hat " + counted(fills.len(), "Eintrag", "Einträge") + " bei " + counted(column-count, "Spalte", "Spalten")
+        + " – je Spalte eine Farbe angeben oder eine einzelne Farbe für alle")
+  }
+  fills.map(fill => {
+    if fill in (none, auto) { return gray }
+    if type(fill) != color {
+      fail("mm-energie", "energy-sketch",
+        "`fills` enthält `" + show-value(fill) + "` – je Spalte eine Farbe angeben, zum Beispiel `blue`")
+    }
+    fill
+  })
 }
 
 /// Berechnet alle Maße des Diagramms aus Spaltenzahl und Höhe.
@@ -58,7 +118,7 @@
     vertical-step: vertical-step,
     bar-width: bar-width,
     label-width: bar-width - 2 * horizontal-margin,
-    label-line-y: -1.6 * vertical-step,
+    label-line-y: -1.9 * vertical-step,
     label-y: -1.35 * vertical-step,
     horizontal-margin: horizontal-margin,
   )
@@ -67,6 +127,7 @@
 /// Leitet Strichstärken und Schriftgröße aus den Maßen ab.
 ///
 /// - layout (dictionary): Ergebnis von `resolve-layout`
+/// - label-size (length, auto): Schriftgröße der Beschriftung
 /// -> dictionary
 #let resolve-style(layout, label-size: auto) = (
   grid-stroke: (
@@ -105,7 +166,6 @@
 /// - geometry (dictionary): Ergebnis von `column-geometry`
 /// -> array
 #let column-grid(layout, style, geometry) = {
-  import "@preview/cetz:0.5.2": draw
   draw.set-style(stroke: style.grid-stroke)
   draw.grid(
     (geometry.x-start, 0pt),
@@ -121,7 +181,6 @@
 /// - geometry (dictionary): Ergebnis von `column-geometry`
 /// -> array
 #let column-frame(layout, style, geometry) = {
-  import "@preview/cetz:0.5.2": draw
   draw.set-style(stroke: style.border-stroke)
   draw.rect((geometry.x-start, 0pt), (geometry.x-end, layout.height))
 }
@@ -133,7 +192,6 @@
 /// - geometry (dictionary): Ergebnis von `column-geometry`
 /// -> array
 #let column-label-line(layout, style, geometry) = {
-  import "@preview/cetz:0.5.2": draw
   draw.set-style(stroke: style.baseline-stroke)
   draw.line(
     (geometry.x-start + layout.horizontal-margin, layout.label-line-y),
@@ -149,7 +207,6 @@
 /// - label (content, str, none): Beschriftung
 /// -> array
 #let column-label(layout, style, geometry, label) = {
-  import "@preview/cetz:0.5.2": draw
   let normalized-label = if label == none { [] } else { label }
 
   draw.content(
@@ -162,29 +219,39 @@
   )
 }
 
-/// Zeichnet eine ganze Spalte: Raster, Rahmen, Linie und Beschriftung.
+/// Zeichnet die Säule eines Kontostands oder nur ihre Oberkante.
+///
+/// - layout (dictionary): Ergebnis von `resolve-layout`
+/// - geometry (dictionary): Ergebnis von `column-geometry`
+/// - share (float): Anteil der Säule an der Rasterhöhe, 0 bis 1
+/// - fill (color): Grundfarbe der Säule
+/// - edge (bool): `false` zeichnet die Fläche, `true` die Oberkante
+/// -> array
+#let column-bar(layout, geometry, share, fill, edge: false) = {
+  let top = layout.height * share
+  if edge {
+    draw.line((geometry.x-start, top), (geometry.x-end, top), stroke: 1.2pt + fill.darken(35%))
+  } else {
+    draw.rect((geometry.x-start, 0pt), (geometry.x-end, top), fill: fill.lighten(15%), stroke: none)
+  }
+}
+
+/// Zeichnet eine ganze Spalte: Säule, Raster, Rahmen, Linie und Beschriftung.
 ///
 /// - layout (dictionary): Ergebnis von `resolve-layout`
 /// - style (dictionary): Ergebnis von `resolve-style`
 /// - column-index (int): Nummer der Spalte, ab 0
 /// - label (content, str, none): Beschriftung
 /// - labeled (bool): Beschriftung setzen
+/// - share (float): Anteil der Säule an der Rasterhöhe, 0 bis 1; bei 0 keine Säule
+/// - fill (color): Grundfarbe der Säule
 /// -> array
-#let energy-column(layout, style, column-index, label, labeled: true, value: none, max: 10, fill: none) = {
+#let energy-column(layout, style, column-index, label, labeled: true, share: 0, fill: luma(200)) = {
   let geometry = column-geometry(layout, column-index)
-  if value != none and value > 0 {
-    import "@preview/cetz:0.5.2": draw
-    let f = if fill == none { luma(200) } else { fill }
-    let h = layout.height * calc.min(value / max, 1)
-    draw.rect((geometry.x-start, 0pt), (geometry.x-end, h), fill: f.lighten(15%), stroke: none)
-  }
+  if share > 0 { column-bar(layout, geometry, share, fill) }
   column-grid(layout, style, geometry)
-  if value != none and value > 0 {
-    import "@preview/cetz:0.5.2": draw
-    let f = if fill == none { luma(200) } else { fill }
-    let h = layout.height * calc.min(value / max, 1)
-    draw.line((geometry.x-start, h), (geometry.x-end, h), stroke: 1.2pt + f.darken(35%))
-  }
+  // Die Oberkante liegt über dem Raster, sonst zerschnitten es die Rasterlinien.
+  if share > 0 { column-bar(layout, geometry, share, fill, edge: true) }
   column-frame(layout, style, geometry)
   column-label-line(layout, style, geometry)
 

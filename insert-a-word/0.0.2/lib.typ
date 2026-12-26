@@ -6,14 +6,21 @@
 // Definiert einen Zähler zur Verfolgung der Wortpositionen
 #let iaword-counter = counter("iaword-counter")
 
+// Die gerade offenen Blöcke, der innerste zuletzt, und ihre fortlaufende Zahl.
+// Ein Wort gehört zum innersten offenen Block; steht es außerhalb, bleibt es
+// eine Lücke ohne Eintrag in einer Wortliste.
+#let iaword-open = state("iaword-open", (count: 0, open: ()))
+
 // Funktion zur Erstellung eines Wort-Elements
 #let iaword(body) = {
   context {
-    let position = iaword-counter.get() // Aktuelle Position abrufen
-    iaword-list.update(words => {
-      words.push((position.at(0), body)) // Fügt (Position, Wort) zur Liste hinzu
-      words
-    })
+    let block = iaword-open.get().open.last(default: none) // Innerster offener Block
+    if block != none {
+      iaword-list.update(words => {
+        words.push((block, body)) // Fügt (Position, Wort) zur Liste hinzu
+        words
+      })
+    }
   }
   box()[
     #move(dy: 4pt)[
@@ -65,7 +72,9 @@
 
     iaword-counter.step() // Erhöht den Zähler für die nächste Position
   }
+  iaword-open.update(all => (count: all.count + 1, open: all.open + (all.count + 1,)))
 
   set par(leading: line-spacing) // Setzt den Zeilenabstand für den Text
   body
+  iaword-open.update(all => (count: all.count, open: all.open.slice(0, -1)))
 }

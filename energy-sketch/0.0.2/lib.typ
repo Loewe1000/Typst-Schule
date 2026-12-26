@@ -1,4 +1,4 @@
-#import "@preview/cetz:0.3.1": canvas, draw
+#import "@preview/cetz:0.5.2": canvas, draw
 
 /// Erstellt ein Energieniveau-Diagramm mit beschrifteten Spalten.
 ///

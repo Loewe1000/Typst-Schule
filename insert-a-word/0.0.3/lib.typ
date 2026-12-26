@@ -7,6 +7,11 @@
 // Definiert einen Zähler zur Verfolgung der Wortpositionen
 #let iaword-counter = counter("iaword-counter")
 
+// Die gerade offenen Blöcke, der innerste zuletzt, und ihre fortlaufende Zahl.
+// Ein Wort gehört zum innersten offenen Block; steht es außerhalb, bleibt es
+// eine einfache Lücke ohne Eintrag in einer Wortliste.
+#let iaword-open = state("iaword-open", (count: 0, open: ()))
+
 // Definiert einen Zustand für einheitliche Lückengrößen
 #let iaword-uniform = state("iaword-uniform", false)
 
@@ -39,16 +44,18 @@
 /// -> content
 #let iaword(body) = {
   context {
-    let position = iaword-counter.get() // Aktuelle Position abrufen
-    iaword-list.update(words => {
-      words.push((position.at(0), body)) // Fügt (Position, Wort) zur Liste hinzu
-      words
-    })
+    // Innerster offener Block
+    let block = iaword-open.get().open.last(default: (number: none, uniform: false, solution: false))
+    if block.number != none {
+      iaword-list.update(words => {
+        words.push((block.number, body)) // Fügt (Position, Wort) zur Liste hinzu
+        words
+      })
+    }
 
     // Lückenbreite berechnen (entweder individuell oder so groß wie das längste Wort im aktuellen Block)
-    let is-uniform = iaword-uniform.get()
-    let final-width = if is-uniform {
-      let current-words = iaword-list.final().filter(w => w.at(0) == position.at(0))
+    let final-width = if block.uniform {
+      let current-words = iaword-list.final().filter(w => w.at(0) == block.number)
       if current-words.len() > 0 {
         calc.max(..current-words.map(w => measure(w.at(1)).width)) + 3em
       } else {
@@ -59,7 +66,7 @@
     }
 
     box()[
-      #if iaword-show.get() [
+      #if block.solution [
         // Wenn Lösung angezeigt werden soll, wird das Wort sichtbar gemacht
         #move(dy: 4pt)[
           // Zeichnet eine Linie unter dem Wort basierend auf der berechneten Breite
@@ -146,7 +153,12 @@
 
     iaword-counter.step() // Erhöht den Zähler für die nächste Position
   }
+  iaword-open.update(all => (
+    count: all.count + 1,
+    open: all.open + ((number: all.count + 1, uniform: uniform-gaps, solution: show-solution),),
+  ))
 
   set par(leading: line-spacing) // Setzt den Zeilenabstand für den Text
   body
+  iaword-open.update(all => (count: all.count, open: all.open.slice(0, -1)))
 }
