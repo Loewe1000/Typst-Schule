@@ -6,10 +6,11 @@
 /// (Widerstände, Kondensatoren, Dioden, …) können innerhalb des Blocks verwendet werden.
 ///
 /// ```typ
-/// #schaltkreis[
-///   #source("U", (0,0)--(0,2))
-///   #lamp("L", (0,2)--(2,2))
-/// ]
+/// #schaltkreis({
+///   source("U", (0, 0), (0, 2))
+///   lamp("L", (0, 2), (2, 2))
+///   zap.wire((2, 2), (2, 0), (0, 0))
+/// })
 /// ```
 ///
 /// -> content

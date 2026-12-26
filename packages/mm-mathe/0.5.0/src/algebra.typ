@@ -36,7 +36,7 @@
 /// - accent (color): Farbe der Rechenschritte
 /// -> content
 #let umformung(..items, row-gutter: 0.75em, accent: luma(70)) = {
-  check-named("mm-mathe", "umformung", items, renamed: (gap: "row-gutter", color: "accent"), allowed: ("row-gutter", "accent"))
+  check-named("mm-mathe", "umformung", items, allowed: ("row-gutter", "accent"))
   check-type("mm-mathe", "umformung", "row-gutter", row-gutter, length, example: "0.75em")
   check-type("mm-mathe", "umformung", "accent", accent, color)
   if items.pos().len() == 0 {

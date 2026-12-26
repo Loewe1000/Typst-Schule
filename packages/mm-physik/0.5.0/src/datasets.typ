@@ -1,30 +1,10 @@
 // Datensätze und Messwerttabelle.
-#import "zufall.typ": rand
+#import "zufall.typ": random-deviations
 #import "internal/check.typ": fail, check-named, check-type, check-not-empty, show-value
-#import "units.typ": check-prefix, prefix-factor, split-unit-prefix, convert-unit, apply-auto-prefix, render-measurement-table
-
-// Altes `auto-einheit`: die Abhilfe hängt vom Wert und vom gesetzten `prefix`
-// ab, deshalb vor `check-named` und nicht über `renamed`.
-// `default` ist die alte Vorgabe der Funktion (datensatz: false, berechnung: true),
-// `unset` sind die Werte von `prefix`, die als „nicht gesetzt" gelten.
-#let check-auto-unit(function, deprecated, prefix, default: false, unset: ()) = {
-  let named = deprecated.named()
-  if "auto-einheit" not in named { return }
-  let value = named.at("auto-einheit")
-  if type(value) != bool { return }
-  let shown = "`auto-einheit: " + repr(value) + "`"
-  if prefix not in unset {
-    fail("mm-physik", function, shown + " gibt es nicht mehr – Argument löschen, das gesetzte `prefix` gilt")
-  }
-  if value == default {
-    let now = if default { "`prefix: auto`" } else { "`prefix: none`" }
-    fail("mm-physik", function, shown + " gibt es nicht mehr – Argument löschen, " + now + " ist die Vorgabe")
-  }
-  fail("mm-physik", function, shown + " heißt jetzt " + if value { "`prefix: auto`" } else { "`prefix: none`" })
-}
+#import "units.typ": check-prefix, is-power-prefix, unit-text, unit-components, is-compound, unit-scale, convert-unit, apply-auto-prefix, render-measurement-table
 
 /// Legt eine Messreihe an: eine Zeile der Messwerttabelle, zugleich Eingabe
-/// für `berechnung`, die Regressionen und `graphen` aus mathematik.
+/// für `berechnung`, die Regressionen und `graphen` aus `mm-mathe`.
 ///
 /// Das Ergebnis ist ein Dictionary mit den Schlüsseln `name`, `unit`,
 /// `prefix`, `values` und `digits`.
@@ -40,23 +20,21 @@
 /// - unit (str, content, none): Einheit, zum Beispiel `"m/s"` oder `$Omega$`
 /// - prefix (none, auto, str): SI-Vorsatz vor der Einheit: `none` = keiner, `auto` = das Paket wählt ihn passend zu den Werten, sonst `"k"`, `"m"`, `"u"` … oder eine Zehnerpotenz wie `"e14"`
 /// - digits (auto, int): Nachkommastellen; `auto` übernimmt den Wert der Tabelle
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
-#let datensatz(values, name: none, unit: none, prefix: none, digits: auto, ..deprecated) = {
-  if deprecated.pos().len() > 0 {
+#let datensatz(values, name: none, unit: none, prefix: none, digits: auto, ..unknown) = {
+  if unknown.pos().len() > 0 {
     fail(
       "mm-physik",
       "datensatz",
-      str(deprecated.pos().len() + 1)
+      str(unknown.pos().len() + 1)
         + " Positionsargumente, erlaubt ist eines – Name und Einheit benannt schreiben: `datensatz(values, name: …, unit: …)`",
     )
   }
-  check-auto-unit("datensatz", deprecated, prefix, default: false, unset: (none, "1"))
   check-named(
     "mm-physik",
     "datensatz",
-    deprecated,
-    renamed: ("max-digits": "digits", "auto-einheit": "prefix: auto", einheit: "unit", werte: "values"),
+    unknown,
     allowed: ("name", "unit", "prefix", "digits"),
   )
   check-type("mm-physik", "datensatz", "values", values, array, example: "datensatz((0, 1.5, 3), name: \"Zeit\", unit: \"s\")")
@@ -64,7 +42,7 @@
   check-not-empty("mm-physik", "datensatz", "name", name, "keine Bezeichnung")
   check-not-empty("mm-physik", "datensatz", "unit", unit, "keine Einheit")
   check-type("mm-physik", "datensatz", "unit", unit, (str, content, none), example: "\"m/s\"")
-  check-prefix("datensatz", prefix, allowed: (none, auto), renamed: ("1": none))
+  check-prefix("datensatz", prefix, allowed: (none, auto))
   check-type("mm-physik", "datensatz", "digits", digits, (int, auto))
 
   (
@@ -90,22 +68,21 @@
 /// - name (str, content, none): Bezeichnung im Tabellenkopf
 /// - unit (str, content, none): Einheit
 /// - prefix (none, str): SI-Vorsatz vor der Einheit; `none` = keiner
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
-#let messdaten(count, name: none, unit: none, prefix: none, ..deprecated) = {
-  if deprecated.pos().len() > 0 {
+#let messdaten(count, name: none, unit: none, prefix: none, ..unknown) = {
+  if unknown.pos().len() > 0 {
     fail(
       "mm-physik",
       "messdaten",
-      str(deprecated.pos().len() + 1)
+      str(unknown.pos().len() + 1)
         + " Positionsargumente, erlaubt ist eines – Name und Einheit benannt schreiben: `messdaten(count, name: …, unit: …)`",
     )
   }
   check-named(
     "mm-physik",
     "messdaten",
-    deprecated,
-    renamed: ("anzahl-messwerte": "count", einheit: "unit"),
+    unknown,
     allowed: ("name", "unit", "prefix"),
   )
   check-type("mm-physik", "messdaten", "count", count, int, example: "messdaten(5, name: \"Zeit\", unit: \"s\")")
@@ -113,7 +90,7 @@
   check-not-empty("mm-physik", "messdaten", "name", name, "keine Bezeichnung")
   check-not-empty("mm-physik", "messdaten", "unit", unit, "keine Einheit")
   check-type("mm-physik", "messdaten", "unit", unit, (str, content, none), example: "\"m/s\"")
-  check-prefix("messdaten", prefix, allowed: (none,), renamed: ("1": none))
+  check-prefix("messdaten", prefix, allowed: (none,))
 
   (
     name: name,
@@ -126,12 +103,17 @@
 
 /// Berechnet eine Messreihe aus einer oder mehreren anderen.
 ///
-/// Die Formel bekommt die Werte in Basiseinheiten (`"mA"` wird zu A, `"uC"`
-/// zu C) und liefert den Wert in der Basiseinheit des Ergebnisses; erst danach
-/// wird in die Zieleinheit umgerechnet. Eine Formel, die selbst mit `1e-6`
-/// umrechnet, rechnet deshalb doppelt. Zusammengesetzte Einheiten mit `/`,
-/// `^`, `·`, `²`, `³` bekommen keinen automatischen Vorsatz. Leere Zellen der
-/// Eingabe ergeben leere Zellen im Ergebnis.
+/// Die Formel bekommt die Werte in Basiseinheiten (`"mA"` wird zu A, `"cm"` zu
+/// m, `"g"` zu kg) und liefert den Wert in der Basiseinheit des Ergebnisses;
+/// erst danach wird in die Zieleinheit umgerechnet. Eine Formel, die selbst mit
+/// `1e-6` umrechnet, rechnet deshalb doppelt.
+///
+/// Zusammengesetzte Einheiten (mit `/`, `·`, Leerzeichen oder Hochzahl) bleiben,
+/// wie sie dastehen, und bekommen keinen automatischen Vorsatz. Eine Einheit,
+/// die in einer zusammengesetzten vorkommt, bleibt ebenfalls stehen: Weg in
+/// `"km"` durch Zeit in `"h"` ergibt `"km/h"`, Masse in `"g"` durch Volumen in
+/// `"cm³"` ergibt `"g/cm³"`. Auch `"min"`, `"h"` und unbekannte Einheiten werden
+/// nicht umgerechnet. Leere Zellen der Eingabe ergeben leere Zellen im Ergebnis.
 ///
 /// ```typ
 /// #let t = datensatz((1, 2, 3, 4), name: "Zeit", unit: "s")
@@ -145,9 +127,10 @@
 /// - name (str, content, none): Bezeichnung im Tabellenkopf
 /// - unit (str, content, none): Zieleinheit der berechneten Werte
 /// - prefix (auto, none, str): SI-Vorsatz der Zieleinheit: `auto` = das Paket wählt ihn passend zu den Werten, `none` = keiner, sonst `"k"`, `"m"`, `"u"` … oder `"e14"`
-/// - error (ratio): zufälliger relativer Fehler, um Messwerte zu simulieren, zum Beispiel `5%`
+/// - error (ratio): zufälliger relativer Fehler, um Messwerte zu simulieren: `5%` streut jeden Wert um höchstens ±5 %
+/// - seed (int): Startwert für `error`; ein anderer Wert ergibt andere Abweichungen
 /// - digits (auto, int): Nachkommastellen; `auto` übernimmt den Wert der Tabelle
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
 #let berechnung(
   formula,
@@ -156,31 +139,23 @@
   unit: none,
   prefix: auto,
   error: 0%,
+  seed: 1,
   digits: auto,
-  ..deprecated,
+  ..unknown,
 ) = {
-  if deprecated.pos().len() > 0 {
+  if unknown.pos().len() > 0 {
     fail(
       "mm-physik",
       "berechnung",
-      str(deprecated.pos().len() + 1)
+      str(unknown.pos().len() + 1)
         + " Positionsargumente, erlaubt ist eines – die Formel zuerst, alles andere benannt: `berechnung(formula, datasets: (…), name: …, unit: …)`",
     )
   }
-  check-auto-unit("berechnung", deprecated, prefix, default: true, unset: (auto, "1"))
   check-named(
     "mm-physik",
     "berechnung",
-    deprecated,
-    renamed: (
-      fehler: "error",
-      "max-digits": "digits",
-      "auto-einheit": "prefix",
-      einheit: "unit",
-      datensaetze: "datasets",
-      formel: "formula",
-    ),
-    allowed: ("datasets", "name", "unit", "prefix", "error", "digits"),
+    unknown,
+    allowed: ("datasets", "name", "unit", "prefix", "error", "seed", "digits"),
   )
   check-type(
     "mm-physik",
@@ -213,25 +188,31 @@
   check-not-empty("mm-physik", "berechnung", "name", name, "keine Bezeichnung")
   check-not-empty("mm-physik", "berechnung", "unit", unit, "keine Einheit")
   check-type("mm-physik", "berechnung", "unit", unit, (str, content, none), example: "\"m/s\"")
-  check-prefix("berechnung", prefix, allowed: (auto, none), renamed: ("1": auto))
+  check-prefix("berechnung", prefix, allowed: (auto, none))
   check-type("mm-physik", "berechnung", "error", error, ratio, example: "5%")
+  check-type("mm-physik", "berechnung", "seed", seed, int)
   check-type("mm-physik", "berechnung", "digits", digits, (int, auto))
 
-  // Zusammengesetzte Einheiten bekommen keinen automatischen Vorsatz.
-  let compound = (
-    type(unit) == str
-      and (
-        unit.contains("/") or unit.contains("·") or unit.contains("^") or unit.contains("²") or unit.contains("³")
-      )
-  )
-  let auto-prefix = prefix == auto and not compound
+  let auto-prefix = prefix == auto and not is-compound(unit) and (unit == none or unit-text(unit) != none)
+
+  // Einheiten, die in einer zusammengesetzten vorkommen, rechnen in sich
+  let fixed = datasets
+    .map(dataset => {
+      let given = dataset.at("prefix", default: none)
+      let source = unit-text(dataset.at("unit", default: none))
+      if source == none { () } else { unit-components(if type(given) == str and not is-power-prefix(given) { given + source } else { source }) }
+    })
+    .flatten()
+  if unit-text(unit) != none {
+    fixed += unit-components(if type(prefix) == str and not is-power-prefix(prefix) { prefix + unit-text(unit) } else { unit })
+  }
 
   // Leere Zellen (zum Ausfüllen) und frei gesetzter Inhalt sind keine Zahlen.
   let is-blank(value) = value == none or value == "" or type(value) == content
 
   // Schritt 1: Eingabewerte in Basiseinheiten umrechnen
   let inputs = datasets.map(dataset => {
-    let factor = prefix-factor(dataset.at("prefix", default: none)) * split-unit-prefix(dataset.at("unit", default: none)).at(0)
+    let factor = unit-scale(dataset.at("prefix", default: none), dataset.at("unit", default: none), fixed: fixed)
     dataset.values.map(value => if is-blank(value) { none } else { value * factor })
   })
 
@@ -247,16 +228,13 @@
   }
 
   // Schritt 3: Ergebnis in die Zieleinheit umrechnen
-  let target-factor = prefix-factor(prefix) * split-unit-prefix(unit).at(0)
+  let target-factor = unit-scale(prefix, unit, fixed: fixed)
   results = results.map(value => if value == none { none } else { value / target-factor })
 
   // Schritt 4: zufälliger Fehler
   if error != 0% {
-    for (key, value) in results.enumerate() {
-      if value != none {
-        results.at(key) = value * (1 + ((0.5 - rand(key)) * (error / 1%) / 100))
-      }
-    }
+    let deviations = random-deviations(results.len(), repr((name, unit, results)), seed)
+    results = results.zip(deviations).map(((value, deviation)) => if value == none { none } else { value * (1 + deviation * (error / 100%)) })
   }
 
   // Schritt 5: automatischer Vorsatz (ohne Einheit steht er allein, wie bisher)
@@ -274,7 +252,7 @@
     }
 
     if smallest != none {
-      let (factor, new-unit) = convert-unit(smallest, if unit == none { "" } else { unit })
+      let (factor, new-unit) = convert-unit(smallest, if unit == none { "" } else { unit-text(unit) })
       if new-unit != none and new-unit != "" and factor != 1 {
         results = results.map(value => {
           if value == none or type(value) == content {
@@ -321,7 +299,6 @@
     "mm-physik",
     "messwerttabelle",
     args,
-    renamed: (amount: "count", "max-digits": "digits"),
     allowed: ("count", "row-height", "header", "width", "digits"),
   )
   let datasets = args.pos()

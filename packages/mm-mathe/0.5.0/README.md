@@ -42,12 +42,22 @@ Ansatz #sb.ansatz, Ergebnis #sb.math
 
 #dreieck(a: 3, b: 4, gamma: 90deg)
 
-#kreisdiagramm((("Äpfel", 35), ("Birnen", 45), ("Kirschen", 20)), legend-position: "bottom")
+#kreisdiagramm((("Äpfel", 7), ("Birnen", 9), ("Kirschen", 4)), legend-position: "bottom")
 
 #geogebra-algebra($v = vec(2, 1, 5)$, $P = (3, 1, -3)$)
 ```
 
-Fertige Blätter zum Nachbauen liegen in `examples/`.
+![Parabel und Gerade im Koordinatensystem, die Fläche dazwischen ist gefüllt, der Scheitelpunkt S ist markiert](assets/bild-1.png)
+
+![Steckbriefaufgabe mit Ansatz, Gleichungssystem und Ergebnis, daneben eine Gleichung mit Umformungsschritten](assets/bild-2.png)
+
+![Rechtwinkliges Dreieck und Kreisdiagramm mit den Anteilen 35 %, 45 % und 20 %](assets/bild-3.png)
+
+Weitere fertige Blätter liegen im Ordner `examples/` des Repositorys.
+
+`kreisdiagramm` schreibt die Anteile in Prozent auf die Segmente, mit `percent: false` die Werte selbst.
+
+Wo ein Term nicht definiert ist (`$sqrt(x)$` für negative `x`, `$1/x$` bei 0), bleibt der Graph leer. Eine eigene Funktion liefert dort `none`: `x => if x < 0 { none } else { calc.sqrt(x) }`.
 
 ## Messreihen
 
@@ -59,7 +69,7 @@ CeTZ, cetz-plot, zero, fancy-units und eqalc werden beim ersten Import automatis
 
 ## Schriften
 
-Das Paket bringt keine Schriften mit und braucht keine zusätzlich installierten: `geogebra-algebra` setzt „New Computer Modern Sans Math“, die mit Typst ausgeliefert wird.
+Das Paket bringt keine Schriften mit. `geogebra-algebra` setzt „New Computer Modern Sans Math“, falls sie installiert ist; Typst liefert sie nicht mit. Fehlt sie, warnt Typst beim Kompilieren, und die mitgelieferte „New Computer Modern Math“ tritt an ihre Stelle.
 
 ## Lizenz
 

@@ -28,7 +28,7 @@
 /// - column-width (ratio): Breite der Säulen im Verhältnis zu ihrem Abstand; `100%` = ohne Lücke
 /// - width (length): Breite der Zeichenfläche
 /// - height (length): Höhe der Zeichenfläche
-/// - ..deprecated (arguments): fängt falsche Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> content
 #let saeulendiagramm(
   items,
@@ -42,21 +42,20 @@
   column-width: 65%,
   width: 8cm,
   height: 5cm,
-  ..deprecated,
+  ..unknown,
 ) = {
   let stop(message) = fail("mm-mathe", "saeulendiagramm", message)
   let is-number(value) = type(value) in (int, float)
   check-positional(
     "mm-mathe",
     "saeulendiagramm",
-    deprecated,
+    unknown,
     hint: "alle Säulen in ein Array setzen: `saeulendiagramm(((\"A\", 3), (\"B\", 5)))`",
   )
   check-named(
     "mm-mathe",
     "saeulendiagramm",
-    deprecated,
-    renamed: (colors: "accents", fill: "accents", ylabel: "labels", xlabel: "labels", ymax: "max"),
+    unknown,
     allowed: ("step", "max", "labels", "title", "labeled", "legend", "accents", "column-width", "width", "height"),
   )
   check-type("mm-mathe", "saeulendiagramm", "items", items, array, example: "((\"Hund\", 10), (\"Katze\", 7))")
@@ -236,7 +235,7 @@
 /// - framed (bool): Kasten um jeden Knoten, für Bäume mit Anzahlen
 /// - accent (color): Farbe des hervorgehobenen Wegs
 /// - spacing (auto, array): Abstand der Knoten nebeneinander und der Stufen `(Knoten, Stufen)`
-/// - ..deprecated (arguments): fängt falsche Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// - body (content): der Baum als Liste
 /// -> content
 #let baumdiagramm(
@@ -246,16 +245,15 @@
   framed: false,
   accent: rgb("#C0392B"),
   spacing: auto,
-  ..deprecated,
+  ..unknown,
   body,
 ) = {
   let stop(message) = fail("mm-mathe", "baumdiagramm", message)
-  check-positional("mm-mathe", "baumdiagramm", deprecated, hint: "den Baum als eine Liste in eckigen Klammern schreiben")
+  check-positional("mm-mathe", "baumdiagramm", unknown, hint: "den Baum als eine Liste in eckigen Klammern schreiben")
   check-named(
     "mm-mathe",
     "baumdiagramm",
-    deprecated,
-    renamed: (paths: "path", highlight: "path", color: "accent", stages: "levels"),
+    unknown,
     allowed: ("path", "levels", "direction", "framed", "accent", "spacing"),
   )
   check-type("mm-mathe", "baumdiagramm", "path", path, (none, array), example: "(\"G\", \"R\")")
@@ -400,7 +398,6 @@
     "mm-mathe",
     "vierfeldertafel",
     cells,
-    renamed: (rows: "row-labels", columns: "column-labels", sum: "total", highlight: "selected", width: "column-width"),
     allowed: ("row-labels", "column-labels", "total", "corner", "selected", "accent", "column-width", "height"),
   )
   let data = cells.pos()

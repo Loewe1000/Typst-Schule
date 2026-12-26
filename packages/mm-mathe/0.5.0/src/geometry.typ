@@ -57,7 +57,6 @@
     "mm-mathe",
     "rechter-winkel",
     items,
-    renamed: (radius: "size", width: "size"),
     allowed: ("symbol", "size", "stroke"),
   )
   let (p, vertex, q) = three-points("rechter-winkel", items)
@@ -105,7 +104,6 @@
     "mm-mathe",
     "winkelbogen",
     items,
-    renamed: (label: "body", name: "body", size: "radius"),
     allowed: ("body", "radius", "fill", "stroke"),
   )
   let (p, vertex, q) = three-points("winkelbogen", items)
@@ -295,7 +293,6 @@
     "mm-mathe",
     "dreieck",
     items,
-    renamed: (labels: "corners", names: "corners", height: "altitudes", scale: "unit"),
     allowed: (
       "a", "b", "c", "alpha", "beta", "gamma", "corners", "sides", "angles", "altitudes", "right-angle", "fill",
       "stroke", "rotation", "unit", "canvas",

@@ -5,11 +5,11 @@
 // erwartet: M
 // erwartet: G
 // erwartet: ∼
-// erwartet: Lichtgeschwindigkeit: 𝑐 = 2.99792458 × 108 ms
+// erwartet: Lichtgeschwindigkeit: 𝑐 = 2,99792458 × 108 ms
 // erwartet: g=9\.81
 // erwartet: Elektronenmasse 𝑚𝑒
 // erwartet: Schall 343
-// erwartet: Eigene 𝑇 1.5 m
+// erwartet: Eigene 𝑇 1,5 m
 #import "@preview/mm-physik:0.5.0": ammeter, constants, generator, konstante, lamp, motor, multimeter, schaltkreis, source, voltmeter
 #import "@preview/zap:0.4.0"
 
@@ -31,9 +31,9 @@
 
 g=#constants.g.value
 
-#constants.m_e.name #constants.m_e.symbol
+#constants.m-e.name #constants.m-e.symbol
 
-Schall #constants.v_sound.qty
+Schall #constants.v-sound.qty
 
 #let eigene = konstante("1.5", name: "Eigene", unit: [m], symbol: $T$)
 #eigene.name #eigene.symbol #eigene.qty

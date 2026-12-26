@@ -3,9 +3,7 @@
 
 #schaltkreis({
   source("q", (0, 0), (0, 3))
+  ammeter("a", (0, 3), (4, 3))
   lamp("l", (4, 3), (4, 0))
-  ammeter("a", (2, 3), (2, 0))
-  zap.wire("q.out", "a.in")
-  zap.wire("a.out", "l.in")
-  zap.wire("l.out", "q.in")
+  zap.wire("l.out", (0, 0))
 })

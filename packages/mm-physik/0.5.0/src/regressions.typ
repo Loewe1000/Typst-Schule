@@ -1,6 +1,7 @@
 // Die sechs Regressionen.
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
 #import "internal/check.typ": fail, check-type
+#import "rounding.typ": rounds-to-one
 #import "equations.typ": format-number, format-unit, combine-units, format-equation-term, build-equation, format-simple-equation, check-fit-arguments, fit, has-units
 
 /// Lineare Regression $y = m x + b$.
@@ -8,7 +9,7 @@
 /// Das Ergebnis ist ein Dictionary:
 /// - `math`: die Gleichung als Inhalt, mit Einheiten, wenn beide Datensätze eine haben
 /// - `math-digits`: Funktion `digits => content`, dieselbe Gleichung mit anderer Stellenzahl
-/// - `coefficients`: `(m: …, b: …)`, Steigung und Achsenabschnitt
+/// - `coefficients`: `(m: …, b: …)`, Steigung und Achsenabschnitt; bei Datensätzen mit `prefix` in der Einheit ohne Vorsatz, wie in der Gleichung
 /// - `function`: Funktion `x => y`, zum Beispiel für `graphen`
 ///
 /// ```typ
@@ -22,11 +23,11 @@
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
 /// - tolerance (float): Nullschwelle; ein Summand mit kleinerem Koeffizienten entfällt
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
-#let lineare-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..deprecated) = {
+#let lineare-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
   let caller = "lineare-regression"
-  check-fit-arguments(caller, x, y, notation, tolerance, deprecated, example: "lineare-regression(x: t, y: s)")
+  check-fit-arguments(caller, x, y, notation, tolerance, unknown, example: "lineare-regression(x: t, y: s)")
 
   let solve(pairs) = {
     let n = pairs.len()
@@ -82,11 +83,11 @@
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
 /// - tolerance (float): Nullschwelle; ein Summand mit kleinerem Koeffizienten entfällt
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
-#let quadratische-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..deprecated) = {
+#let quadratische-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
   let caller = "quadratische-regression"
-  check-fit-arguments(caller, x, y, notation, tolerance, deprecated, example: "quadratische-regression(x: t, y: s)")
+  check-fit-arguments(caller, x, y, notation, tolerance, unknown, example: "quadratische-regression(x: t, y: s)")
 
   let solve(pairs) = {
     let n = pairs.len()
@@ -149,11 +150,11 @@
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
 /// - tolerance (float): Nullschwelle; ein Summand mit kleinerem Koeffizienten entfällt
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
-#let wurzel-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..deprecated) = {
+#let wurzel-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
   let caller = "wurzel-regression"
-  check-fit-arguments(caller, x, y, notation, tolerance, deprecated, example: "wurzel-regression(x: t, y: s)")
+  check-fit-arguments(caller, x, y, notation, tolerance, unknown, example: "wurzel-regression(x: t, y: s)")
 
   let solve(pairs) = {
     for p in pairs {
@@ -229,11 +230,11 @@
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
 /// - tolerance (float): Nullschwelle; ohne Wirkung auf diese Gleichung
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
-#let exponentielle-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..deprecated) = {
+#let exponentielle-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
   let caller = "exponentielle-regression"
-  check-fit-arguments(caller, x, y, notation, tolerance, deprecated, example: "exponentielle-regression(x: t, y: s)")
+  check-fit-arguments(caller, x, y, notation, tolerance, unknown, example: "exponentielle-regression(x: t, y: s)")
 
   let solve(pairs) = {
     for p in pairs {
@@ -262,10 +263,10 @@
   let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
     let (a, b) = (k.at(0), k.at(1))
 
-    // Ein Koeffizient nahe 1 wird nicht ausgeschrieben.
-    let a-is-one = calc.abs(a - 1) < 0.01
+    // Ein Koeffizient, der gerundet 1 ist, wird nicht ausgeschrieben.
+    let a-is-one = a > 0 and rounds-to-one(a, digits)
     let a-shown = if a-is-one { "" } else { format-number(a, notation: notation, digits: digits) }
-    let b-is-one = calc.abs(b - 1) < 0.01
+    let b-is-one = rounds-to-one(b, digits)
     let b-shown = if b-is-one { "" } else { format-number(b, notation: notation, digits: digits) }
 
     if has-units(x-unit, y-unit) {
@@ -318,11 +319,11 @@
 /// - y (dictionary, array, none): y-Werte als Datensatz oder Liste aus Zahlen; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
 /// - tolerance (float): Nullschwelle; ohne Wirkung auf diese Gleichung
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
-#let potenz-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..deprecated) = {
+#let potenz-regression(x: none, y: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
   let caller = "potenz-regression"
-  check-fit-arguments(caller, x, y, notation, tolerance, deprecated, example: "potenz-regression(x: t, y: s)")
+  check-fit-arguments(caller, x, y, notation, tolerance, unknown, example: "potenz-regression(x: t, y: s)")
 
   let solve(pairs) = {
     for p in pairs {
@@ -353,7 +354,7 @@
 
   let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
     let (a, m) = (k.at(0), k.at(1))
-    let a-is-one = calc.abs(a - 1) < 0.01
+    let a-is-one = rounds-to-one(a, digits)
     let m-shown = format-number(m, notation: notation, digits: digits)
 
     if has-units(x-unit, y-unit) {
@@ -405,9 +406,9 @@
 /// - degree (int, none): Grad des Polynoms, zum Beispiel `3`; Pflichtangabe
 /// - notation (str): Zahlschreibweise: `"decimal"` oder `"scientific"`
 /// - tolerance (float): Nullschwelle; ein Summand mit kleinerem Koeffizienten entfällt
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> dictionary
-#let polynom-regression(x: none, y: none, degree: none, notation: "decimal", tolerance: 1e-10, ..deprecated) = {
+#let polynom-regression(x: none, y: none, degree: none, notation: "decimal", tolerance: 1e-10, ..unknown) = {
   let caller = "polynom-regression"
   check-fit-arguments(
     caller,
@@ -415,7 +416,7 @@
     y,
     notation,
     tolerance,
-    deprecated,
+    unknown,
     example: "polynom-regression(x: t, y: s, degree: 3)",
     allowed: ("x", "y", "degree", "notation", "tolerance"),
   )
@@ -485,7 +486,7 @@
       for i in range(k.len() - 1, -1, step: -1) {
         if calc.abs(k.at(i)) >= tolerance {
           let magnitude = calc.abs(k.at(i))
-          let is-one = calc.abs(magnitude - 1) < 0.01
+          let is-one = rounds-to-one(magnitude, digits)
 
           let term = if i == 0 {
             // konstanter Summand: immer zeigen

@@ -1,6 +1,7 @@
 // Die sechs Regressionen.
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
 #import "internal/check.typ": fail, check-type
+#import "rounding.typ": rounds-to-one
 #import "equations.typ": format-number, format-unit, combine-units, format-equation-term, build-equation, format-simple-equation, check-fit-arguments, fit, has-units
 
 /// Lineare Regression $y = m x + b$.
@@ -263,9 +264,9 @@
     let (a, b) = (k.at(0), k.at(1))
 
     // Ein Koeffizient nahe 1 wird nicht ausgeschrieben.
-    let a-is-one = calc.abs(a - 1) < 0.01
+    let a-is-one = a > 0 and rounds-to-one(a, digits)
     let a-shown = if a-is-one { "" } else { format-number(a, notation: notation, digits: digits) }
-    let b-is-one = calc.abs(b - 1) < 0.01
+    let b-is-one = rounds-to-one(b, digits)
     let b-shown = if b-is-one { "" } else { format-number(b, notation: notation, digits: digits) }
 
     if has-units(x-unit, y-unit) {
@@ -353,7 +354,7 @@
 
   let format(k, x-name: none, y-name: none, x-unit: none, y-unit: none, notation: "decimal", tolerance: 1e-10, digits: 2) = {
     let (a, m) = (k.at(0), k.at(1))
-    let a-is-one = calc.abs(a - 1) < 0.01
+    let a-is-one = rounds-to-one(a, digits)
     let m-shown = format-number(m, notation: notation, digits: digits)
 
     if has-units(x-unit, y-unit) {
@@ -485,7 +486,7 @@
       for i in range(k.len() - 1, -1, step: -1) {
         if calc.abs(k.at(i)) >= tolerance {
           let magnitude = calc.abs(k.at(i))
-          let is-one = calc.abs(magnitude - 1) < 0.01
+          let is-one = rounds-to-one(magnitude, digits)
 
           let term = if i == 0 {
             // konstanter Summand: immer zeigen

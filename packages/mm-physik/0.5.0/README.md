@@ -4,7 +4,8 @@
 
 Werkzeuge für den Physikunterricht: Messwerttabellen aus Datensätzen,
 berechnete Messreihen, sechs Regressionen mit gesetzter Gleichung,
-Schaltzeichen für Schaltkreise und eine Sammlung von Naturkonstanten.
+Schaltzeichen für Schaltkreise und eine Sammlung von Naturkonstanten
+(CODATA 2022).
 
 Die Bausteine haben deutsche Namen (`datensatz`, `messdaten`, `berechnung`,
 `messwerttabelle`, `lineare-regression` …, `schaltkreis`, `konstante`); alles
@@ -27,6 +28,23 @@ Ausgleichskurve: #fit.math
 #constants.g.symbol = #constants.g.qty
 ```
 
+## Einheiten und Messfehler
+
+`berechnung` rechnet in Basiseinheiten: `"mA"` wird zu A, `"cm"` zu m, `"g"` zu
+kg. Zusammengesetzte Einheiten wie `"m/s"` oder `"cm²"` bleiben, wie sie
+dastehen; kommt eine Einheit auch in einer zusammengesetzten vor (`"km"` und
+`"h"` in `"km/h"`), wird sie ebenfalls nicht umgerechnet.
+
+Mit `error: 5%` streuen die berechneten Werte um höchstens ±5 %. `seed` wählt
+andere Abweichungen:
+
+```typ
+#let i = datensatz((100, 200, 300), name: $I$, unit: "mA")
+#let u = berechnung(i => 20 * i, datasets: (i,), name: $U$, unit: "V", error: 5%, seed: 3)
+
+#messwerttabelle(i, u)
+```
+
 ## Schaltkreise
 
 Die eigenen Schaltzeichen (`source`, `lamp`, `ammeter`, `voltmeter`,
@@ -40,18 +58,11 @@ das das Dokument selbst importiert.
 
 #schaltkreis({
   source("q", (0, 0), (0, 3))
+  ammeter("a", (0, 3), (4, 3))
   lamp("l", (4, 3), (4, 0))
-  ammeter("a", (2, 3), (2, 0))
-  zap.wire("q.out", "a.in")
-  zap.wire("a.out", "l.in")
-  zap.wire("l.out", "q.in")
+  zap.wire("l.out", (0, 0))
 })
 ```
-
-## Umstieg von älteren Versionen
-
-Alte Funktionsnamen (zum Beispiel `lineare_regression`) brechen beim
-Kompilieren mit einer Meldung ab, die den neuen Namen nennt.
 
 ## Schriften
 

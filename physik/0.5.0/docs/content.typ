@@ -128,7 +128,7 @@ Die Formel rechnet in Basiseinheiten: Ein Datensatz in Milliampere kommt in Ampe
 ]
 
 #warning[
-  Der Vorsatz wird am Anfang der Einheit erkannt, ohne die Einheit zu kennen: `"mA"` ist Milliampere, aber auch `"m/s"` wird als „Milli" gelesen und `"min"` ebenso. Für solche Einheiten in `berechnung` die Einheit als Inhalt angeben (`unit: [m/s]`), dann wird nichts umgerechnet.
+  Eine Einheit wird in der Basiseinheit an die Formel gegeben: `"mA"` als A, `"cm"` als m, `"g"` als kg, `"cm²"` als m². Das Ergebnis wird aus der Basiseinheit in `unit` umgerechnet. `"min"` und `"h"` bleiben, wie sie sind: Aus m und s wird deshalb nicht von selbst km/h. Steht die Einheit als Inhalt da (`unit: [m/s]`), wird nichts umgerechnet.
 ]
 
 = Messwerttabellen

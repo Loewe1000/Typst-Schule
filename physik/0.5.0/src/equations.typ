@@ -3,6 +3,8 @@
 // zugesicherte Schnittstelle.
 #import "@preview/zero:0.5.0": num as zero-num
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
+#import "units.typ": prefix-factor, is-power-prefix, _vorsatz-potenz
+#import "rounding.typ": round-half-up, split-scientific, rounds-to-one
 #import "internal/check.typ": fail, check-named, check-positional, check-type, check-value
 
 /// Setzt eine Zahl dezimal oder in wissenschaftlicher Schreibweise.
@@ -13,17 +15,8 @@
 /// -> content, str
 #let format-number(value, notation: "decimal", digits: 2) = {
   if notation == "scientific" {
-    let exponent = if value == 0 { 0 } else { calc.floor(calc.log(calc.abs(value), base: 10)) }
-    let mantissa = value / calc.pow(10, exponent)
-
-    // Ganzzahlige Mantisse ohne Nachkommastellen
-    let clean-mantissa = if calc.round(mantissa, digits: 10) == calc.round(mantissa) {
-      int(calc.round(mantissa))
-    } else {
-      mantissa
-    }
-    let shown = zero-num(str(clean-mantissa), decimal-separator: ",", digits: digits)
-
+    let (mantissa, exponent) = split-scientific(value, digits)
+    let shown = zero-num(str(mantissa), decimal-separator: ",", digits: digits)
     if exponent == 0 {
       shown
     } else if exponent == 1 {
@@ -31,13 +24,12 @@
     } else {
       $#shown dot 10^#exponent$
     }
+  } else if calc.abs(value) < 1e15 and calc.round(value, digits: 10) == calc.round(value) {
+    // ganzzahlig: keine Nachkommastellen
+    str(int(calc.round(value)))
   } else {
-    if calc.round(value, digits: 10) == calc.round(value) {
-      // ganzzahlig: keine Nachkommastellen
-      str(int(calc.round(value)))
-    } else {
-      zero-num(value, decimal-separator: ",", digits: digits)
-    }
+    // `digits` von zero schneidet ab, deshalb vorher runden
+    zero-num(str(round-half-up(value, digits)), decimal-separator: ",", digits: digits)
   }
 }
 
@@ -112,7 +104,7 @@
 
   // Ein Koeffizient nahe 1 oder -1 wird nicht ausgeschrieben.
   let magnitude = calc.abs(coefficient)
-  let is-one = calc.abs(magnitude - 1) < 0.01
+  let is-one = rounds-to-one(magnitude, digits)
   let shown = if is-one { "" } else { format-number(magnitude, notation: notation, digits: digits) }
 
   let term = if x-power == 0 {
@@ -294,7 +286,13 @@
 ) = {
   let extract(data) = {
     if type(data) == dictionary and "values" in data {
-      (values: data.values, unit: data.at("unit", default: none), name: data.at("name", default: none))
+      // Werte mit Vorsatz in die Einheit umrechnen, die in der Gleichung steht
+      let unit = data.at("unit", default: none)
+      let prefix = data.at("prefix", default: none)
+      let factor = prefix-factor(prefix)
+      if not is-power-prefix(prefix) { factor = _vorsatz-potenz(factor, unit) }
+      let scale(value) = if type(value) in (int, float) and factor != 1 { value * factor } else { value }
+      (values: data.values.map(scale), unit: unit, name: data.at("name", default: none))
     } else {
       (values: data, unit: none, name: none)
     }
@@ -327,8 +325,8 @@
   let coefficients = solve(pairs)
   let math-digits(digits) = format(
     coefficients,
-    x-name: x-data.name,
-    y-name: y-data.name,
+    x-name: if x-data.name == none { $x$ } else { x-data.name },
+    y-name: if y-data.name == none { $y$ } else { y-data.name },
     x-unit: x-data.unit,
     y-unit: y-data.unit,
     notation: notation,

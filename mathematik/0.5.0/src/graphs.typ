@@ -1,10 +1,10 @@
 // Funktionsgraphen im Koordinatensystem.
 #import "@preview/cetz:0.4.2": canvas, draw
 #import "@preview/cetz-plot:0.1.3": plot
-#import "@preview/eqalc:0.1.3": math-to-str, get-variable
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
 #import "@schule/physik:0.5.0": internal as physik-internal
 #import "internal/check.typ": fail, check-named, check-value, check-type, show-value
+#import "functions.typ": to-function, defined-segments, sample-segment, find-intersections
 #import "tick-numbers.typ": major-ticks, number-ground, points-near-axes, place-numbers
 
 // Zehn gut unterscheidbare Farben; Graphen, Flächen und Messreihen nehmen sie
@@ -213,103 +213,6 @@
   fields
 }
 
-// Macht aus Formelinhalt (`$x^2$`) eine Funktion. Ergänzt `math-to-str` um
-// deutsche Schulschreibweisen: Dezimalkomma (0,5 x), Malpunkt, der weggelassen
-// wird (x e^x, x(x-2), (x-1)(x+2)), und Beträge (|x|).
-#let to-function(term) = {
-  if type(term) != content { return term }
-  let source = math-to-str(term)
-    .replace(regex("(\d)\s*,\s*(\d)"), m => m.captures.at(0) + "." + m.captures.at(1))
-    .replace(regex("\|([^|]*)\|"), m => "calc.abs(" + m.captures.at(0) + ")")
-    // math-to-str klebt Variable und Funktion zusammen: „xcalc.sin(x)“
-    .replace(regex("\b([a-zA-Z])(calc\.)"), m => m.captures.at(0) + "*" + m.captures.at(1))
-  // Weggelassenes Mal: einzelne Variable oder `)` vor Variable, `(` oder `calc.`
-  // (zweimal, damit auch überlappende Fälle wie „x x x“ erfasst werden)
-  for _ in range(2) {
-    source = source.replace(
-      regex("(\b[a-zA-Z]\b|\))\s*(calc\.|\(|\b[a-zA-Z]\b)"),
-      m => m.captures.at(0) + "*" + m.captures.at(1),
-    )
-  }
-  let variable = get-variable(source)
-  x => eval("let " + variable + " = " + repr(float(x)) + "; " + source)
-}
-
-// Teilt einen Bereich an Polstellen (Vorzeichenwechsel mit großem Sprung),
-// damit keine senkrechten Verbindungslinien entstehen.
-#let pole-segments(f, domain, span, count: 400) = {
-  let (low, high) = domain
-  let width = (high - low) / count
-  // Leicht versetzt abtasten, damit z. B. x = 0 bei 1/x nicht genau getroffen wird
-  let xs = range(count + 1).map(i => calc.min(low + (i + 1e-6) * width, high))
-  let ys = xs.map(f)
-  let segments = ()
-  let start = low
-  for i in range(count) {
-    let (ya, yb) = (ys.at(i), ys.at(i + 1))
-    if ya * yb < 0 and calc.abs(yb - ya) > 2 * span {
-      // Polstelle eingrenzen
-      let (a, b, fa) = (xs.at(i), xs.at(i + 1), ya)
-      for _ in range(40) {
-        let middle = (a + b) / 2
-        let fm = f(middle)
-        if fm * fa > 0 {
-          a = middle
-          fa = fm
-        } else { b = middle }
-      }
-      if a > start { segments.push((start, a)) }
-      start = b
-    }
-  }
-  if high > start { segments.push((start, high)) }
-  segments
-}
-
-// Schnittstelle zweier Funktionen in einem Intervall (Bisektion); `none`,
-// wenn es dort keinen Vorzeichenwechsel gibt.
-#let find-intersection(f, g, low, high, tolerance: 0.0001, steps: 50) = {
-  let difference(x) = f(x) - g(x)
-  let a = low
-  let b = high
-  let fa = difference(a)
-  let fb = difference(b)
-
-  if fa * fb > 0 { return none }
-  if calc.abs(fa) < tolerance { return a }
-  if calc.abs(fb) < tolerance { return b }
-
-  let step = 0
-  while calc.abs(b - a) > tolerance and step < steps {
-    let middle = (a + b) / 2
-    let fm = difference(middle)
-    if calc.abs(fm) < tolerance { return middle }
-    if fm * fa < 0 {
-      b = middle
-      fb = fm
-    } else {
-      a = middle
-      fa = fm
-    }
-    step += 1
-  }
-  (a + b) / 2
-}
-
-// Alle Schnittstellen zweier Funktionen in einem Intervall, durch Abtasten.
-#let find-intersections(f, g, low, high, count: 100) = {
-  let found = ()
-  let width = (high - low) / count
-  for i in range(count) {
-    let a = low + i * width
-    let hit = find-intersection(f, g, a, a + width, tolerance: 0.0001)
-    if hit != none and not found.any(x => calc.abs(x - hit) < 0.001) {
-      found.push(hit)
-    }
-  }
-  found
-}
-
 // Ein Positionsargument von `graphen` → (term, domain, stroke, labels).
 #let resolve-graph(definition, index, base-stroke) = {
   let default-accent = palette.at(calc.rem(index, palette.len()))
@@ -475,15 +378,15 @@
       (auto, "intersections", array),
       renamed: ("auto": "intersections"),
     )
-    // Grenzen sind die äußersten Schnittstellen im x-Bereich
+    // Grenzen sind die äußersten Schnitt- und Berührstellen im x-Bereich
     let hits = find-intersections(lower, upper, x-range.at(0), x-range.at(1), count: sample-count)
     domain = if hits.len() >= 2 {
-      let sorted = hits.sorted()
-      (sorted.first(), sorted.last())
-    } else if hits.len() == 1 {
+      (hits.first().x, hits.last().x)
+    } else if hits.len() == 1 and not hits.first().touching {
       // Nur eine Schnittstelle: bis zum näheren Rand des x-Bereichs
+      let hit = hits.first().x
       let middle = (x-range.at(0) + x-range.at(1)) / 2
-      if middle < hits.at(0) { (x-range.at(0), hits.at(0)) } else { (hits.at(0), x-range.at(1)) }
+      if middle < hit { (x-range.at(0), hit) } else { (hit, x-range.at(1)) }
     } else {
       x-range
     }
@@ -914,7 +817,8 @@
 
     // (Hauptschritt, Nebenschritt); `auto` überlässt die Wahl cetz-plot
     let value = steps.at(axis)
-    if value == auto and datasets.len() == 0 { value = 1 }
+    // Ab 100 Teilstrichen bricht cetz-plot ab, dann wählt es die Schritte selbst
+    if value == auto and datasets.len() == 0 and calc.abs(axis-range.at(1) - axis-range.at(0)) < 100 { value = 1 }
     let tick = if value == auto {
       (auto, auto)
     } else if value == none {
@@ -1006,30 +910,35 @@
         )
         if placed != none { number-ground(placed.numbers, to-data) }
         for area in resolved-areas {
-          plot.add-fill-between(
-            domain: area.domain,
-            samples: sample-count,
-            style: (fill: area.fill, stroke: none),
-            area.lower,
-            area.upper,
-          )
+          // Nur dort füllen, wo beide Terme definiert sind
+          let both(x) = if (area.lower)(x) == none or (area.upper)(x) == none { none } else { 0 }
+          for segment in defined-segments(both, area.domain, calc.inf) {
+            for part in sample-segment(both, segment, sample-count) {
+              plot.add-fill-between(
+                style: (fill: area.fill, stroke: none),
+                part.map(((x, _)) => (x, (area.lower)(x))),
+                part.map(((x, _)) => (x, (area.upper)(x))),
+              )
+            }
+          }
         }
         if annotations != none and annotations != () {
           plot.annotate(annotations)
         }
         for graph in graphs {
           let graph-domain = if graph.domain != auto { graph.domain } else { ranges.x }
-          for segment in pole-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))) {
-            plot.add(
-              style: (stroke: graph.stroke),
-              samples: sample-count,
-              domain: segment,
-              graph.term,
-            )
+          for segment in defined-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))) {
+            for part in sample-segment(graph.term, segment, sample-count) {
+              plot.add(style: (stroke: graph.stroke), part)
+            }
           }
           for label in graph.labels {
             // Beschriftung nicht außerhalb des y-Bereichs setzen (sonst wächst die Grafik)
-            let y-value = calc.clamp((graph.term)(label.x), calc.min(..ranges.y), calc.max(..ranges.y))
+            let y-value = (graph.term)(label.x)
+            if y-value == none {
+              stop("Beschriftung bei `x: " + str(label.x) + "` – dort ist die Funktion nicht definiert, eine andere Stelle angeben")
+            }
+            y-value = calc.clamp(y-value, calc.min(..ranges.y), calc.max(..ranges.y))
             let alignment = (
               "top-left": right + bottom,
               "top-right": left + bottom,
@@ -1107,7 +1016,7 @@
     let segments = graphs
       .map(graph => {
         let graph-domain = if graph.domain != auto { graph.domain } else { ranges.x }
-        pole-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))).map(segment => (
+        defined-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))).map(segment => (
           graph.term,
           segment,
           sample-count,

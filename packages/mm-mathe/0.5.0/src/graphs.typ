@@ -1,11 +1,11 @@
 // Funktionsgraphen im Koordinatensystem.
 #import "@preview/cetz:0.4.2": canvas, draw
 #import "@preview/cetz-plot:0.1.3": plot
-#import "@preview/eqalc:0.1.3": math-to-str, get-variable
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
-#import "daten.typ": prefix-factor
+#import "daten.typ": prefix-scale
+#import "functions.typ": to-function, defined-segments, sample-segment, find-intersections
 #import "internal/check.typ": fail, check-named, check-value, check-type, show-value
-#import "tick-numbers.typ": major-ticks, number-ground, points-near-axes, place-numbers
+#import "tick-numbers.typ": major-ticks, number-ground, points-near-axes, place-numbers, automatic-step, fitting-step, number-interval
 
 // Zehn gut unterscheidbare Farben; Graphen, Flächen und Messreihen nehmen sie
 // der Reihe nach.
@@ -22,21 +22,7 @@
   rgb("#17BECF"), // Cyan
 )
 
-#let palette-names = (
-  "#1F77B4",
-  "#D62728",
-  "#2CA02C",
-  "#FF7F0E",
-  "#9467BD",
-  "#8C564B",
-  "#E377C2",
-  "#7F7F7F",
-  "#BCBD22",
-  "#17BECF",
-)
-
 #let corners = ("top-left", "top-right", "bottom-left", "bottom-right")
-#let old-corners = (tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right")
 
 // Lage einer Punktbeschriftung → Richtung vom Punkt aus: (rechts, unten).
 #let mark-directions = (
@@ -50,58 +36,13 @@
   "left": (-1, 0),
 )
 
-// Alter Schlüssel `anchor` in `marks`: alter Wert → neue Lage mit demselben Bild.
-#let old-anchors = (
-  "south-west": "bottom-right",
-  "south-east": "bottom-left",
-  "north-west": "top-right",
-  "north-east": "top-left",
-  "south": "bottom",
-  "north": "top",
-  "west": "right",
-  "east": "left",
-  "tl": "top-left",
-  "top-left": "top-left",
-  "tr": "top-right",
-  "top-right": "top-right",
-  "bl": "bottom-left",
-  "bottom-left": "bottom-left",
-  "br": "bottom-right",
-  "bottom-right": "bottom-right",
-  "t": "top",
-  "top": "top",
-  "b": "bottom",
-  "bottom": "bottom",
-  "l": "left",
-  "left": "left",
-  "r": "right",
-  "right": "right",
-)
-
 #let is-number(value) = type(value) in (int, float)
 #let is-term(value) = type(value) in (function, content)
 #let is-pair(value) = type(value) == array and value.len() == 2 and value.all(is-number)
 
 #let stop(message) = fail("mm-mathe", "graphen", message)
 
-// Der Palettenindex (`color: 2`) entfällt; die Meldung nennt die Farbe, die er meinte.
-#let check-accent(name, value, allowed: (color, auto)) = {
-  if type(value) == int {
-    let hex = palette-names.at(calc.rem-euclid(value - 1, palette.len()))
-    stop(
-      "`"
-        + name
-        + ": "
-        + str(value)
-        + "` – der Palettenindex entfällt, die Farbe selbst schreiben: `"
-        + name
-        + ": rgb(\""
-        + hex
-        + "\")`",
-    )
-  }
-  check-type("mm-mathe", "graphen", name, value, allowed)
-}
+#let check-accent(name, value, allowed: (color, auto)) = check-type("mm-mathe", "graphen", name, value, allowed)
 
 // Ein Parameter, der ein Array aus Dictionaries erwartet, nimmt keine Kurzform an.
 #let check-entries(name, value, example) = {
@@ -121,81 +62,6 @@
   }
 }
 
-// Zahl in Zentimetern als Text, zum Beispiel `7.5cm`.
-#let centimeters(value) = str(calc.round(value, digits: 3)) + "cm"
-
-// Alte Parameter von `graphen`, deren Abhilfe vom Wert abhängt. Alles Übrige
-// meldet `check-named` danach.
-#let check-old-arguments(named) = {
-  let shown(name) = "`" + name + ": " + show-value(named.at(name)) + "`"
-
-  if "size" in named {
-    let size = named.size
-    let scale = named.at("scale", default: 1)
-    if size == none {
-      stop("`size: none` gibt es nicht mehr – Argument löschen, `width: auto, height: auto` ist die Vorgabe")
-    }
-    if is-number(scale) and (is-number(size) or is-pair(size)) {
-      let (width, height) = if is-number(size) { (size, size) } else { size }
-      stop(
-        shown("size")
-          + (if "scale" in named { " mit " + shown("scale") } else { "" })
-          + " heißt jetzt `width: "
-          + centimeters(width * scale)
-          + ", height: "
-          + centimeters(height * scale)
-          + "`",
-      )
-    }
-  }
-  if "scale" in named and "size" not in named {
-    stop(
-      shown("scale")
-        + " gibt es nicht mehr – die Größe steht als Länge in `width` und `height` (bisher 1cm je Achseneinheit mal `scale`)",
-    )
-  }
-
-  for axis in ("x", "y") {
-    if axis in named {
-      let value = named.at(axis)
-      if value == auto {
-        stop(shown(axis) + " gibt es nicht mehr – Argument löschen, `domain: auto` ist die Vorgabe")
-      }
-      if value == (-5, 5) and ("datensätze" in named or "datensaetze" in named or "datasets" in named) {
-        stop(shown(axis) + " galt zusammen mit Datensätzen als nicht gesetzt – Argument löschen")
-      }
-      stop(shown(axis) + " heißt jetzt `domain: (" + axis + ": " + show-value(value) + ")`")
-    }
-    let step-name = axis + "-step"
-    if step-name in named {
-      let value = named.at(step-name)
-      if value == none {
-        stop(shown(step-name) + " gibt es nicht mehr – Argument löschen, die Achse folgt `step`")
-      }
-      stop(shown(step-name) + " heißt jetzt `step: (" + axis + ": " + show-value(value) + ")`")
-    }
-    let grid-name = axis + "-grid"
-    if grid-name in named {
-      let value = named.at(grid-name)
-      if value == none {
-        stop(shown(grid-name) + " gibt es nicht mehr – Argument löschen, die Achse folgt `grid-lines`")
-      }
-      let new = if value == "both" { "\"all\"" } else if value in ("none", false) { "none" } else if value == true {
-        "\"major\""
-      } else { show-value(value) }
-      stop(shown(grid-name) + " heißt jetzt `grid-lines: (" + axis + ": " + new + ")`")
-    }
-  }
-
-  if "grid" in named {
-    let value = named.grid
-    let new = if value == "both" { "\"all\"" } else if value in ("none", false, none) { "none" } else if value == true {
-      "\"major\""
-    } else { show-value(value) }
-    stop(shown("grid") + " heißt jetzt `grid-lines: " + new + "`")
-  }
-}
-
 // Zerlegt einen stroke in ein Dictionary seiner gesetzten Felder.
 #let stroke-fields(value) = {
   let resolved = std.stroke(value)
@@ -211,103 +77,6 @@
     if field != auto { fields.insert(key, field) }
   }
   fields
-}
-
-// Macht aus Formelinhalt (`$x^2$`) eine Funktion. Ergänzt `math-to-str` um
-// deutsche Schulschreibweisen: Dezimalkomma (0,5 x), Malpunkt, der weggelassen
-// wird (x e^x, x(x-2), (x-1)(x+2)), und Beträge (|x|).
-#let to-function(term) = {
-  if type(term) != content { return term }
-  let source = math-to-str(term)
-    .replace(regex("(\d)\s*,\s*(\d)"), m => m.captures.at(0) + "." + m.captures.at(1))
-    .replace(regex("\|([^|]*)\|"), m => "calc.abs(" + m.captures.at(0) + ")")
-    // math-to-str klebt Variable und Funktion zusammen: „xcalc.sin(x)“
-    .replace(regex("\b([a-zA-Z])(calc\.)"), m => m.captures.at(0) + "*" + m.captures.at(1))
-  // Weggelassenes Mal: einzelne Variable oder `)` vor Variable, `(` oder `calc.`
-  // (zweimal, damit auch überlappende Fälle wie „x x x“ erfasst werden)
-  for _ in range(2) {
-    source = source.replace(
-      regex("(\b[a-zA-Z]\b|\))\s*(calc\.|\(|\b[a-zA-Z]\b)"),
-      m => m.captures.at(0) + "*" + m.captures.at(1),
-    )
-  }
-  let variable = get-variable(source)
-  x => eval("let " + variable + " = " + repr(float(x)) + "; " + source)
-}
-
-// Teilt einen Bereich an Polstellen (Vorzeichenwechsel mit großem Sprung),
-// damit keine senkrechten Verbindungslinien entstehen.
-#let pole-segments(f, domain, span, count: 400) = {
-  let (low, high) = domain
-  let width = (high - low) / count
-  // Leicht versetzt abtasten, damit z. B. x = 0 bei 1/x nicht genau getroffen wird
-  let xs = range(count + 1).map(i => calc.min(low + (i + 1e-6) * width, high))
-  let ys = xs.map(f)
-  let segments = ()
-  let start = low
-  for i in range(count) {
-    let (ya, yb) = (ys.at(i), ys.at(i + 1))
-    if ya * yb < 0 and calc.abs(yb - ya) > 2 * span {
-      // Polstelle eingrenzen
-      let (a, b, fa) = (xs.at(i), xs.at(i + 1), ya)
-      for _ in range(40) {
-        let middle = (a + b) / 2
-        let fm = f(middle)
-        if fm * fa > 0 {
-          a = middle
-          fa = fm
-        } else { b = middle }
-      }
-      if a > start { segments.push((start, a)) }
-      start = b
-    }
-  }
-  if high > start { segments.push((start, high)) }
-  segments
-}
-
-// Schnittstelle zweier Funktionen in einem Intervall (Bisektion); `none`,
-// wenn es dort keinen Vorzeichenwechsel gibt.
-#let find-intersection(f, g, low, high, tolerance: 0.0001, steps: 50) = {
-  let difference(x) = f(x) - g(x)
-  let a = low
-  let b = high
-  let fa = difference(a)
-  let fb = difference(b)
-
-  if fa * fb > 0 { return none }
-  if calc.abs(fa) < tolerance { return a }
-  if calc.abs(fb) < tolerance { return b }
-
-  let step = 0
-  while calc.abs(b - a) > tolerance and step < steps {
-    let middle = (a + b) / 2
-    let fm = difference(middle)
-    if calc.abs(fm) < tolerance { return middle }
-    if fm * fa < 0 {
-      b = middle
-      fb = fm
-    } else {
-      a = middle
-      fa = fm
-    }
-    step += 1
-  }
-  (a + b) / 2
-}
-
-// Alle Schnittstellen zweier Funktionen in einem Intervall, durch Abtasten.
-#let find-intersections(f, g, low, high, count: 100) = {
-  let found = ()
-  let width = (high - low) / count
-  for i in range(count) {
-    let a = low + i * width
-    let hit = find-intersection(f, g, a, a + width, tolerance: 0.0001)
-    if hit != none and not found.any(x => calc.abs(x - hit) < 0.001) {
-      found.push(hit)
-    }
-  }
-  found
 }
 
 // Ein Positionsargument von `graphen` → (term, domain, stroke, labels).
@@ -331,7 +100,6 @@
     "mm-mathe",
     "graphen",
     definition,
-    renamed: (color: "accent", clr: "accent", label: "labels"),
     allowed: ("term", "domain", "stroke", "accent", "labels"),
     what: "Schlüssel",
   )
@@ -351,7 +119,7 @@
   let fields = if "stroke" in definition {
     check-type("mm-mathe", "graphen", "stroke", definition.stroke, (length, color, stroke, dictionary), example: "2pt + red")
     let own = stroke-fields(definition.stroke)
-    // `accent` gewinnt gegen die Farbe im Strich (wie `color` in 0.0.2).
+    // `accent` gewinnt gegen die Farbe im Strich.
     if accent != auto { own.insert("paint", accent) }
     own
   } else {
@@ -379,7 +147,6 @@
       "mm-mathe",
       "graphen",
       label,
-      renamed: (content: "body", size: "font-size", color: "text-fill", padding: "distance", angle: "rotation"),
       allowed: ("x", "body", "position", "fill", "font-size", "text-fill", "distance", "rotation"),
       what: "Schlüssel",
     )
@@ -391,7 +158,7 @@
     }
     check-type("mm-mathe", "graphen", "x", label.x, (int, float), example: "(x: 2, body: $f$)")
     let position = label.at("position", default: "top-right")
-    check-value("mm-mathe", "graphen", "position", position, corners, renamed: old-corners)
+    check-value("mm-mathe", "graphen", "position", position, corners)
     let font-size = label.at("font-size", default: auto)
     check-type("mm-mathe", "graphen", "font-size", font-size, (length, auto))
     let text-fill = label.at("text-fill", default: auto)
@@ -424,17 +191,10 @@
         + "` in `areas` ist kein Dictionary – zum Beispiel `(term: $x^2$, domain: (0, 2))` oder `(between: ($f$, $g$), domain: \"intersections\")`",
     )
   }
-  if "auto-domain" in definition {
-    if definition.at("auto-domain") == false {
-      stop("`auto-domain: false` gibt es nicht mehr – Schlüssel löschen")
-    }
-    stop("`auto-domain: true` heißt jetzt `domain: \"intersections\"`")
-  }
   check-named(
     "mm-mathe",
     "graphen",
     definition,
-    renamed: (color: "fill", clr: "fill"),
     allowed: ("term", "between", "domain", "fill"),
     what: "Schlüssel",
   )
@@ -473,17 +233,16 @@
       "domain",
       domain,
       (auto, "intersections", array),
-      renamed: ("auto": "intersections"),
     )
-    // Grenzen sind die äußersten Schnittstellen im x-Bereich
+    // Grenzen sind die äußersten Schnitt- und Berührstellen im x-Bereich
     let hits = find-intersections(lower, upper, x-range.at(0), x-range.at(1), count: sample-count)
     domain = if hits.len() >= 2 {
-      let sorted = hits.sorted()
-      (sorted.first(), sorted.last())
-    } else if hits.len() == 1 {
+      (hits.first().x, hits.last().x)
+    } else if hits.len() == 1 and not hits.first().touching {
       // Nur eine Schnittstelle: bis zum näheren Rand des x-Bereichs
+      let hit = hits.first().x
       let middle = (x-range.at(0) + x-range.at(1)) / 2
-      if middle < hits.at(0) { (x-range.at(0), hits.at(0)) } else { (hits.at(0), x-range.at(1)) }
+      if middle < hit { (x-range.at(0), hit) } else { (hit, x-range.at(1)) }
     } else {
       x-range
     }
@@ -539,26 +298,10 @@
   if type(definition) != dictionary {
     stop("Eintrag `" + show-value(definition) + "` in `marks` ist kein Dictionary – zum Beispiel `(at: (1, 2), body: [P])`")
   }
-  if "anchor" in definition {
-    let old = definition.anchor
-    if type(old) == str and old in old-anchors {
-      stop("`anchor: " + show-value(old) + "` heißt jetzt `position: \"" + old-anchors.at(old) + "\"`")
-    }
-    stop(
-      "`anchor: "
-        + show-value(old)
-        + "` gibt es nicht mehr – die Lage der Beschriftung steht in `position`: "
-        + mark-directions.keys().map(key => "`\"" + key + "\"`").join(", "),
-    )
-  }
-  if "position" in definition and type(definition.position) == array {
-    stop("`position` heißt in `marks` jetzt `at`")
-  }
   check-named(
     "mm-mathe",
     "graphen",
     definition,
-    renamed: (pos: "at", content: "body", label: "body", padding: "distance", color: "accent", clr: "accent"),
     allowed: ("at", "body", "position", "distance", "symbol", "stroke", "fill", "accent"),
     what: "Schlüssel",
   )
@@ -606,13 +349,6 @@
   if type(value) == dictionary and "values" in value {
     return value
   }
-  if type(value) == dictionary and "werte" in value {
-    stop(
-      "`"
-        + axis
-        + "` ist ein Datensatz aus physik 0.0.2 (Schlüssel `werte`) – `datensatz` aus `@preview/mm-physik:0.5.0` benutzen",
-    )
-  }
   stop(
     "`"
       + axis
@@ -631,16 +367,10 @@
         + "` in `datasets` ist kein Dictionary – zum Beispiel `(x: t, y: s)` oder `(x: (0, 1, 2), y: (0, 1, 4))`",
     )
   }
-  if type(definition.at("marker", default: none)) == dictionary {
-    stop(
-      "`marker` als Dictionary gibt es nicht mehr – das Symbol steht in `symbol`, `fill` und `stroke` stehen direkt im Eintrag: `(x: …, y: …, symbol: \"o\", fill: white)`",
-    )
-  }
   check-named(
     "mm-mathe",
     "graphen",
     definition,
-    renamed: (marker: "symbol", "mark-style": "fill: …, stroke: …", color: "accent", clr: "accent"),
     allowed: ("x", "y", "symbol", "fill", "stroke", "accent"),
     what: "Schlüssel",
   )
@@ -686,6 +416,11 @@
 /// (Array aus Beschriftungen mit `x`, `body`, `position`, `fill`, `font-size`,
 /// `text-fill`, `distance`, `rotation`).
 ///
+/// Wo ein Term nicht definiert ist (`$sqrt(x)$` für $x < 0$, `$ln(x)$`,
+/// `$1/x$` bei 0), bleibt der Graph leer. Eine eigene Funktion liefert dort
+/// `none`: `x => if x < 0 { none } else { calc.sqrt(x) }`; einen Rechenfehler in
+/// ihr kann das Paket nicht abfangen.
+///
 /// ```typ
 /// #graphen($x^2$, $2 x - 1$, domain: (x: (-3, 3), y: (-2, 10)))
 /// ```
@@ -693,18 +428,18 @@
 /// - width (auto, length): Breite des Koordinatensystems; `auto` = 1cm je Einheit der x-Achse
 /// - height (auto, length): Höhe des Koordinatensystems; `auto` = 1cm je Einheit der y-Achse
 /// - domain (auto, array, dictionary): Achsenbereich `(von, bis)` für beide Achsen oder je Achse als `(x: …, y: …)`; `auto` = `(-5, 5)`, mit `datasets` deren Bereich
-/// - step (auto, int, float, array, dictionary, none): Schrittweite der Teilstriche für beide Achsen oder je Achse als `(x: …, y: …)`; ein Array ist `(Hauptschritt, Nebenschritt)`, `none` = keine Teilstriche, `auto` = 1, mit `datasets` wählt das Paket
+/// - step (auto, int, float, array, dictionary, none): Schrittweite der Teilstriche für beide Achsen oder je Achse als `(x: …, y: …)`; ein Array ist `(Hauptschritt, Nebenschritt)`, `none` = keine Teilstriche, `auto` = 1 (mit `datasets` passend zu deren Bereich) und so viel größer, dass sich die Achsenzahlen nicht überlappen. Bei einem festen Schritt bleiben Zahlen weg, die keinen Platz haben
 /// - labels (auto, array): Achsenbeschriftungen `(x-Achse, y-Achse)`; ein Eintrag ist Inhalt, Text, `none` oder `auto` ($x$ und $y$, mit `datasets` deren Name und Einheit)
 /// - grid-lines (none, str, dictionary): Gitterlinien für beide Achsen oder je Achse als `(x: …, y: …)`: `"all"`, `"major"`, `"minor"` oder `none`
 /// - graded-grid (bool): Gitter in zwei Stärken: Linien der Hauptschritte kräftiger, die der Nebenschritte feiner
 /// - avoid-graphs (bool): Achsenzahlen weichen aus, wo ein Graph, ein Punkt oder eine andere Zahl liegt, und stehen auf weißem Grund
 /// - stroke (length, color, stroke, dictionary): Strich aller Graphen; nennt er keine Farbe, bekommt jeder Graph seine Palettenfarbe
 /// - sample-count (int): Stützstellen je Graph und Fläche; mehr ergibt glattere Kurven
-/// - areas (array): Flächen als Array aus Dictionaries mit `term` (Fläche zwischen Graph und x-Achse) oder `between` (zwei Terme), dazu `domain` (`(von, bis)`, `auto` = der in `domain` angegebene x-Bereich, sonst `(-5, 5)`, oder `"intersections"` = zwischen den äußersten Schnittstellen) und `fill`
+/// - areas (array): Flächen als Array aus Dictionaries mit `term` (Fläche zwischen Graph und x-Achse) oder `between` (zwei Terme), dazu `domain` (`(von, bis)`, `auto` = der in `domain` angegebene x-Bereich, sonst `(-5, 5)`, oder `"intersections"` = zwischen den äußersten Schnitt- oder Berührstellen) und `fill`
 /// - datasets (array): Messreihen als Array aus Dictionaries mit `x` und `y` (je ein `datensatz` aus physik oder ein Array aus Zahlen), dazu `symbol`, `fill`, `stroke` und `accent` (Farbe für Rand und Füllung des Symbols)
 /// - marks (array): beschriftete Punkte als Array aus Dictionaries mit `at` (Punkt `(x, y)`), `body`, `position` (Lage der Beschriftung: `"top-right"`, `"top-left"`, `"bottom-right"`, `"bottom-left"`, `"top"`, `"bottom"`, `"left"`, `"right"`), `distance`, `symbol`, `stroke`, `fill` und `accent`
 /// - annotations (array, none): CeTZ-Zeichenbefehle in den Koordinaten des Diagramms, zum Beispiel `{ draw.line((0, 0), (2, 3)) }` mit `draw` aus cetz
-/// - ..args (arguments): Positionsargumente sind die Graphen; benannte Argumente nimmt der Sink nicht an, er fängt nur alte Namen ab
+/// - ..args (arguments): Positionsargumente sind die Graphen; benannte Argumente nimmt der Sink nicht an, er fängt nur unbekannte Namen ab
 /// -> content
 #let graphen(
   width: auto,
@@ -723,21 +458,11 @@
   annotations: (),
   ..args,
 ) = {
-  // 1. Sink: alte Namen und unbekannte Parameter
-  check-old-arguments(args.named())
+  // 1. Sink: unbekannte Parameter
   check-named(
     "mm-mathe",
     "graphen",
     args,
-    renamed: (
-      size: "width: …, height: …",
-      "x-label": "labels: (…, auto)",
-      "y-label": "labels: (auto, …)",
-      "line-width": "stroke",
-      samples: "sample-count",
-      fills: "areas",
-      datensaetze: "datasets",
-    ),
     allowed: (
       "width",
       "height",
@@ -805,11 +530,10 @@
     }
   }
   let grid-values = (none, "major", "minor", "all")
-  let grid-renamed = (both: "all", "true": "major")
-  check-value("mm-mathe", "graphen", "grid-lines", grid-lines, grid-values + (dictionary,), renamed: grid-renamed)
+  check-value("mm-mathe", "graphen", "grid-lines", grid-lines, grid-values + (dictionary,))
   let grids = axis-pair(grid-lines, "all")
   for (axis, value) in grids {
-    check-value("mm-mathe", "graphen", "grid-lines." + axis, value, grid-values, renamed: grid-renamed)
+    check-value("mm-mathe", "graphen", "grid-lines." + axis, value, grid-values)
   }
   check-type("mm-mathe", "graphen", "graded-grid", graded-grid, bool)
   check-type("mm-mathe", "graphen", "avoid-graphs", avoid-graphs, bool)
@@ -817,7 +541,7 @@
   check-type("mm-mathe", "graphen", "sample-count", sample-count, int)
   if is-term(areas) or (type(areas) == array and areas.len() == 2 and areas.all(is-term)) {
     stop(
-      "die Kurzform von `areas` gibt es nicht mehr – ausschreiben: `areas: ((term: $f$, domain: \"intersections\"),)` oder `areas: ((between: ($f$, $g$), domain: \"intersections\"),)`",
+      "`areas` erwartet Dictionaries, bekam nackte Terme – ausschreiben: `areas: ((term: $f$, domain: \"intersections\"),)` oder `areas: ((between: ($f$, $g$), domain: \"intersections\"),)`",
     )
   }
   check-entries("areas", areas, "((term: $x^2$, domain: (0, 2)),)")
@@ -826,7 +550,7 @@
       and datasets.len() == 2
       and datasets.all(entry => type(entry) == array or (type(entry) == dictionary and "x" not in entry))
   ) {
-    stop("die Kurzform `(x-Werte, y-Werte)` von `datasets` gibt es nicht mehr – `datasets: ((x: …, y: …),)` schreiben")
+    stop("`datasets` erwartet Dictionaries, bekam nackte Messreihen – `datasets: ((x: …, y: …),)` schreiben")
   }
   check-entries("datasets", datasets, "((x: t, y: s),)")
   if is-pair(marks) {
@@ -863,8 +587,8 @@
     let all-values = (x: (), y: ())
     for entry in series {
       // Werte mit Vorsatz (`prefix: "m"`) in die Einheit der Achse umrechnen
-      let x-factor = prefix-factor(entry.x.at("prefix", default: none))
-      let y-factor = prefix-factor(entry.y.at("prefix", default: none))
+      let x-factor = prefix-scale(entry.x.at("prefix", default: none), entry.x.at("unit", default: none))
+      let y-factor = prefix-scale(entry.y.at("prefix", default: none), entry.y.at("unit", default: none))
       let points = ()
       for (x-value, y-value) in entry.x.values.zip(entry.y.values) {
         // Leere und frei gesetzte Zellen überspringen
@@ -912,11 +636,10 @@
     }
     axis-labels.insert(axis, label)
 
-    // (Hauptschritt, Nebenschritt); `auto` überlässt die Wahl cetz-plot
+    // (Hauptschritt, Nebenschritt); `auto` wird unten passend zur Schriftgröße gewählt
     let value = steps.at(axis)
-    if value == auto and datasets.len() == 0 { value = 1 }
     let tick = if value == auto {
-      (auto, auto)
+      auto
     } else if value == none {
       (none, none)
     } else if type(value) == array {
@@ -930,7 +653,7 @@
     // Bereich mit automatischem Schritt braucht mehr, sonst stünde dieselbe
     // Zahl mehrfach an der Achse.
     let span = calc.abs(axis-range.at(1) - axis-range.at(0))
-    let digits = if value == auto and span > 0 and span < 0.5 {
+    let digits = if value == auto and datasets.len() > 0 and span > 0 and span < 0.5 {
       calc.max(2, int(calc.ceil(-calc.log(span))) + 2)
     } else {
       2
@@ -952,7 +675,7 @@
   )
   let base-stroke = stroke-fields(stroke)
   let graphs = args.pos().enumerate().map(((index, definition)) => resolve-graph(definition, index, base-stroke))
-  // Flächen richten sich wie in 0.0.2 nach dem angegebenen x-Bereich, nicht
+  // Flächen richten sich nach dem angegebenen x-Bereich, nicht
   // nach dem Bereich der Messreihen.
   let area-range = if domains.x != auto { domains.x } else { (-5, 5) }
   let resolved-areas = areas
@@ -964,9 +687,43 @@
   let major-stroke = if graded-grid { (paint: luma(150), dash: "solid", thickness: 0.7pt) } else { grid-stroke }
   let minor-stroke = if graded-grid { (paint: luma(205), dash: "solid", thickness: 0.4pt) } else { grid-stroke }
 
+  // Achsenzahl, wie cetz-plot sie setzt
+  let tick-number(value, digits) = {
+    let rounded = calc.round(value, digits: digits)
+    $#if rounded == 0 { 0 } else { rounded }$
+  }
+  // Schritte, bei denen sich die Zahlen nicht überlappen. Muss in `context` laufen.
+  let resolve-ticks() = {
+    let steps = (:)
+    let formats = (:)
+    for (axis, length) in (x: plot-width, y: plot-height) {
+      let extent(value) = {
+        let size = measure(tick-number(value, decimals.at(axis)))
+        if axis == "x" { size.width / 1cm } else { size.height / 1cm }
+      }
+      let tick = ticks.at(axis)
+      let axis-range = ranges.at(axis)
+      let format = "float"
+      if tick == auto {
+        let with-data = datasets.len() > 0
+        let start = if with-data { automatic-step(axis-range) } else { 1 }
+        let step = fitting-step(start, axis-range, length, extent)
+        tick = (step, if with-data { none } else { step / 2 })
+      } else if not avoid-graphs and is-number(tick.at(0)) and tick.at(0) > 0 {
+        let every = number-interval(tick.at(0), axis-range, length, extent)
+        if every > 1 {
+          format = value => if calc.rem(int(calc.round(value / tick.at(0))), every) == 0 { tick-number(value, decimals.at(axis)) } else { [] }
+        }
+      }
+      steps.insert(axis, tick)
+      formats.insert(axis, format)
+    }
+    (steps: steps, formats: formats)
+  }
+
   // `placed`: ausweichende Achsenzahlen aus `place-numbers`; bei `none` setzt
   // cetz-plot die Zahlen selbst.
-  let picture(placed) = canvas(length: 1cm, {
+  let picture(placed, ticks, formats) = canvas(length: 1cm, {
     draw.set-style(
       axes: (
         tick: (offset: -50%, minor-offset: -25%, minor-length: 100%),
@@ -997,7 +754,7 @@
       x-max: ranges.x.at(1),
       y-min: ranges.y.at(0),
       y-max: ranges.y.at(1),
-      ..if placed != none { (x-format: none, y-format: none) },
+      ..if placed != none { (x-format: none, y-format: none) } else { (x-format: formats.x, y-format: formats.y) },
       {
         plot.add(
           style: (stroke: none),
@@ -1006,30 +763,35 @@
         )
         if placed != none { number-ground(placed.numbers, to-data) }
         for area in resolved-areas {
-          plot.add-fill-between(
-            domain: area.domain,
-            samples: sample-count,
-            style: (fill: area.fill, stroke: none),
-            area.lower,
-            area.upper,
-          )
+          // Nur dort füllen, wo beide Terme definiert sind
+          let both(x) = if (area.lower)(x) == none or (area.upper)(x) == none { none } else { 0 }
+          for segment in defined-segments(both, area.domain, calc.inf) {
+            for part in sample-segment(both, segment, sample-count) {
+              plot.add-fill-between(
+                style: (fill: area.fill, stroke: none),
+                part.map(((x, _)) => (x, (area.lower)(x))),
+                part.map(((x, _)) => (x, (area.upper)(x))),
+              )
+            }
+          }
         }
         if annotations != none and annotations != () {
           plot.annotate(annotations)
         }
         for graph in graphs {
           let graph-domain = if graph.domain != auto { graph.domain } else { ranges.x }
-          for segment in pole-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))) {
-            plot.add(
-              style: (stroke: graph.stroke),
-              samples: sample-count,
-              domain: segment,
-              graph.term,
-            )
+          for segment in defined-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))) {
+            for part in sample-segment(graph.term, segment, sample-count) {
+              plot.add(style: (stroke: graph.stroke), part)
+            }
           }
           for label in graph.labels {
             // Beschriftung nicht außerhalb des y-Bereichs setzen (sonst wächst die Grafik)
-            let y-value = calc.clamp((graph.term)(label.x), calc.min(..ranges.y), calc.max(..ranges.y))
+            let y-value = (graph.term)(label.x)
+            if y-value == none {
+              stop("Beschriftung bei `x: " + str(label.x) + "` – dort ist die Funktion nicht definiert, eine andere Stelle angeben")
+            }
+            y-value = calc.clamp(y-value, calc.min(..ranges.y), calc.max(..ranges.y))
             let alignment = (
               "top-left": right + bottom,
               "top-right": left + bottom,
@@ -1100,14 +862,18 @@
   })
 
   // Kein `return`: Es verwürfe die `show`-Regel für das Dezimalkomma.
-  if not avoid-graphs { picture(none) } else { context {
+  if not avoid-graphs { context {
+    let (steps, formats) = resolve-ticks()
+    picture(none, steps, formats)
+  } } else { context {
+    let ticks = resolve-ticks().steps
     let size = (plot-width, plot-height)
     let origin = to-canvas(calc.clamp(0, ..ranges.x.sorted()), calc.clamp(0, ..ranges.y.sorted()))
     let crossing = ranges.x.sorted().at(0) <= 0 and ranges.x.sorted().at(1) >= 0 and ranges.y.sorted().at(0) <= 0 and ranges.y.sorted().at(1) >= 0
     let segments = graphs
       .map(graph => {
         let graph-domain = if graph.domain != auto { graph.domain } else { ranges.x }
-        pole-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))).map(segment => (
+        defined-segments(graph.term, graph-domain, calc.abs(ranges.y.at(1) - ranges.y.at(0))).map(segment => (
           graph.term,
           segment,
           sample-count,
@@ -1140,6 +906,6 @@
       points-near-axes(if segments == none { () } else { segments }, to-canvas, size, origin),
       boxes,
       text.size,
-    ))
+    ), ticks, none)
   } }
 }

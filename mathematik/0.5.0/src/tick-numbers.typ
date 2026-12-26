@@ -49,6 +49,11 @@
     for i in range(count + 1) {
       let x = domain.at(0) + (domain.at(1) - domain.at(0)) * i / count
       let y = term(x)
+      // Definitionslücke: dort liegt kein Graph
+      if y == none {
+        previous = none
+        continue
+      }
       let point = to-canvas(x, y)
       if previous != none {
         let (a, b) = (previous, point)

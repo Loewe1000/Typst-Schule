@@ -182,12 +182,13 @@ Regressionskurve: #r.math
 `schaltkreis` ist ein Alias für `zap.circuit`. Alle `zap`-Komponenten können im Block verwendet werden.
 
 ```typ
-#schaltkreis[
-  #source("U", (0,0)--(0,3), current: "dc")
-  #lamp("L", (0,3)--(3,3))
-  #amperemeter("A", (3,3)--(3,0))
-  -- (3,0)--(0,0) --
-]
+#import "@preview/zap:0.4.0"
+#schaltkreis({
+  source("U", (0, 0), (0, 3), current: "dc")
+  lamp("L", (0, 3), (3, 3))
+  amperemeter("A", (3, 3), (3, 0))
+  zap.wire((3, 0), (0, 0))
+})
 ```
 
 == Verfügbare Komponenten

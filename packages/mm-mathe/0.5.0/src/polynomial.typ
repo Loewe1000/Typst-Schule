@@ -1,5 +1,6 @@
 // Steckbriefaufgaben: Polynomfunktion aus Bedingungen.
 #import "@preview/zero:0.5.0": num as zero-num
+#import "rounding.typ": round-half-up, split-scientific, rounds-to-one
 #import "internal/check.typ": fail, check-named, check-value, check-type, check-positional, show-value
 
 // Formelzeichen der Koeffizienten, höchster Grad zuerst. `x` ist die Variable
@@ -17,45 +18,53 @@
   }
   a
 }
+
+// Produkt zweier ganzer Zahlen; Typst rechnet nur bis 2^63 genau.
+#let product(a, b) = {
+  if calc.abs(float(a) * float(b)) > 4e18 {
+    fail("mm-mathe", "steckbrief", "die Brüche werden für die exakte Rechnung zu groß – `notation: \"decimal\"` benutzen oder einfachere Zahlen wählen")
+  }
+  a * b
+}
 #let rational(numerator, denominator) = {
   if numerator == 0 { return (0, 1) }
   let divisor = rational-gcd(numerator, denominator)
   let sign = if (numerator < 0) != (denominator < 0) { -1 } else { 1 }
-  (sign * int(calc.abs(numerator) / divisor), int(calc.abs(denominator) / divisor))
+  (sign * calc.quo(calc.abs(numerator), divisor), calc.quo(calc.abs(denominator), divisor))
 }
-#let rational-sub(a, b) = rational(a.at(0) * b.at(1) - b.at(0) * a.at(1), a.at(1) * b.at(1))
-#let rational-mul(a, b) = rational(a.at(0) * b.at(0), a.at(1) * b.at(1))
-#let rational-div(a, b) = rational(a.at(0) * b.at(1), a.at(1) * b.at(0))
+#let rational-mul(a, b) = {
+  // Vorher über Kreuz kürzen, damit die Zahlen klein bleiben
+  let (p, q) = (rational(a.at(0), b.at(1)), rational(b.at(0), a.at(1)))
+  rational(product(p.at(0), q.at(0)), product(p.at(1), q.at(1)))
+}
+#let rational-div(a, b) = rational-mul(a, if b.at(0) < 0 { (-b.at(1), -b.at(0)) } else { (b.at(1), b.at(0)) })
+#let rational-sub(a, b) = {
+  let divisor = rational-gcd(a.at(1), b.at(1))
+  let (p, q) = (calc.quo(a.at(1), divisor), calc.quo(b.at(1), divisor))
+  rational(product(a.at(0), q) - product(b.at(0), p), product(a.at(1), q))
+}
 #let rational-is-zero(a) = a.at(0) == 0
 #let rational-is-negative(a) = a.at(0) < 0
 #let rational-abs(a) = (calc.abs(a.at(0)), a.at(1))
 #let rational-is-one(a) = a.at(0) == 1 and a.at(1) == 1
-#let rational-is-larger(a, b) = calc.abs(a.at(0)) * b.at(1) > calc.abs(b.at(0)) * a.at(1)
+#let rational-is-larger(a, b) = calc.abs(a.at(0)) / a.at(1) > calc.abs(b.at(0)) / b.at(1)
 
-// Text → Bruch, exakt: "3", "-1.5", "1/2".
+// Text → Bruch, exakt: "3", "-1.5", ".5", "1/2", "2e-3".
 #let text-to-rational(source) = {
-  let source = source.trim()
   if source.contains("/") {
     let parts = source.split("/")
-    rational-div(text-to-rational(parts.at(0)), text-to-rational(parts.at(1)))
-  } else if source.contains("e") or source.contains("E") {
-    let rounded = calc.round(float(source), digits: 10)
-    if rounded == calc.round(rounded) { (int(rounded), 1) } else { text-to-rational(str(rounded)) }
-  } else if source.contains(".") {
-    let negative = source.starts-with("-")
-    let digits = if negative { source.slice(1) } else { source }
-    let parts = digits.split(".")
-    let power = int(calc.pow(10, parts.at(1).len()))
-    let numerator = int(parts.at(0)) * power + int(parts.at(1))
-    rational(if negative { -numerator } else { numerator }, power)
-  } else {
-    (int(source), 1)
+    return rational-div(text-to-rational(parts.at(0)), text-to-rational(parts.at(1)))
   }
-}
-
-#let float-to-rational(value) = {
-  let rounded = calc.round(value, digits: 10)
-  if rounded == calc.round(rounded) { (int(rounded), 1) } else { text-to-rational(str(rounded)) }
+  let parts = source.match(regex("^([+-]?)(\\d*)\\.?(\\d*)(?:[eE]([+-]?\\d+))?$")).captures
+  let decimals = parts.at(2).trim("0", at: end)
+  let digits = (parts.at(1) + decimals).trim("0", at: start)
+  let shift = (if parts.at(3) == none { 0 } else { int(parts.at(3)) }) - decimals.len()
+  if digits.len() + calc.abs(shift) > 18 {
+    fail("mm-mathe", "steckbrief", "die Zahl `" + source + "` hat zu viele Stellen für die exakte Rechnung mit Brüchen – `notation: \"decimal\"` benutzen")
+  }
+  let numerator = if digits == "" { 0 } else { int(digits) }
+  if parts.at(0) == "-" { numerator = -numerator }
+  if shift >= 0 { rational(product(numerator, calc.pow(10, shift)), 1) } else { rational(numerator, calc.pow(10, -shift)) }
 }
 
 #let format-rational(value) = {
@@ -65,19 +74,24 @@
   } else { $frac(#str(numerator), #str(denominator))$ }
 }
 
-// Zahl im gewählten Zahlenformat.
-#let format-number(value, notation, digits: 2) = {
-  if notation == "fraction" {
-    format-rational(float-to-rational(value))
-  } else if notation == "scientific" {
-    let exponent = if value == 0 { 0 } else { calc.floor(calc.log(calc.abs(value), base: 10)) }
-    let mantissa = value / calc.pow(10, exponent)
-    let clean = if calc.round(mantissa, digits: 10) == calc.round(mantissa) {
-      int(calc.round(mantissa))
-    } else {
-      mantissa
+// Nachkommastellen einer Zahl; `none` bei endlosen Dezimalzahlen (1/3).
+#let decimal-places(value) = {
+  let shown = str(calc.round(float(value), digits: 12))
+  let places = if "." in shown { shown.split(".").last().len() } else { 0 }
+  if places > 9 { none } else { places }
+}
+
+// Zahl im Format `"decimal"` oder `"scientific"`, kaufmännisch gerundet. Mit
+// `exact: true` behält eine endliche Dezimalzahl alle ihre Stellen.
+#let format-number(value, notation, digits: 2, exact: false) = {
+  if notation == "scientific" {
+    if exact and value != 0 {
+      let mantissa = split-scientific(value, 12).mantissa
+      let places = decimal-places(mantissa)
+      if places != none { digits = calc.max(digits, places) }
     }
-    let shown = zero-num(str(clean), decimal-separator: ",", digits: digits)
+    let (mantissa, exponent) = split-scientific(value, digits)
+    let shown = zero-num(str(mantissa), decimal-separator: ",", digits: digits)
     if exponent == 0 {
       shown
     } else if exponent == 1 {
@@ -85,10 +99,14 @@
     } else {
       $#shown dot 10^#exponent$
     }
-  } else if calc.round(value, digits: 10) == calc.round(value) {
+  } else if calc.abs(value) < 1e15 and calc.round(value, digits: 10) == calc.round(value) {
     str(int(calc.round(value)))
   } else {
-    zero-num(value, decimal-separator: ",", digits: digits)
+    if exact {
+      let places = decimal-places(value)
+      if places != none { digits = calc.max(digits, places) }
+    }
+    zero-num(str(round-half-up(value, digits)), decimal-separator: ",", digits: digits)
   }
 }
 
@@ -103,7 +121,7 @@
       "Bedingung `" + show-value(condition) + "` (" + repr(type(condition)) + ") ist kein Text – " + example,
     )
   }
-  let source = condition.replace(" ", "")
+  let source = condition.replace(" ", "").replace("−", "-")
   let order = source.clusters().filter(cluster => cluster == "'").len()
   let x-match = source.match(regex("\(([^)]+)\)"))
   if x-match == none {
@@ -124,6 +142,11 @@
         "steckbrief",
         "Bedingung `" + show-value(condition) + "`: `" + entry + "` ist keine Zahl – Zahlen wie `2`, `-1,5` oder `1/2` schreiben",
       )
+    }
+  }
+  for entry in (x-text, y-text) {
+    if "/" in entry and float(entry.split("/").last()) == 0 {
+      fail("mm-mathe", "steckbrief", "Bedingung `" + show-value(condition) + "`: `" + entry + "` teilt durch 0 – einen anderen Nenner schreiben")
     }
   }
   (x: x-text, y: y-text, order: order)
@@ -175,14 +198,13 @@
 ///
 /// - notation (str): Zahlenformat der Koeffizienten: `"decimal"`, `"scientific"` oder `"fraction"` (exakte Brüche)
 /// - tolerance (float, int): Betrag, unter dem eine Zahl als 0 gilt
-/// - ..args (arguments): Positionsargumente sind die Bedingungen als Text; benannte Argumente nimmt der Sink nicht an, er fängt nur alte Namen ab
+/// - ..args (arguments): Positionsargumente sind die Bedingungen als Text; benannte Argumente nimmt der Sink nicht an, er fängt nur unbekannte Namen ab
 /// -> dictionary
 #let steckbrief(notation: "decimal", tolerance: 1e-10, ..args) = {
   check-named(
     "mm-mathe",
     "steckbrief",
     args,
-    renamed: (precision: "tolerance"),
     allowed: ("notation", "tolerance"),
   )
   check-value(
@@ -191,7 +213,6 @@
     "notation",
     notation,
     ("decimal", "scientific", "fraction"),
-    renamed: (dec: "decimal", sci: "scientific", frac: "fraction"),
   )
   check-type("mm-mathe", "steckbrief", "tolerance", tolerance, (float, int), example: "1e-10")
   let conditions = args.pos()
@@ -210,15 +231,19 @@
 
   // Gleichungssystem: je Bedingung eine Zeile [x^0, x^1, …, x^n | y],
   // bei Ableitungen die abgeleiteten Potenzen.
+  // Gerechnet wird mit t = x / scale: So bleiben die Potenzen in der Nähe von 1,
+  // auch wenn die Stellen sehr groß oder sehr klein sind.
+  let largest = calc.max(..parsed.map(condition => calc.abs(text-to-float(condition.x))))
+  let scale = if largest == 0 { 1.0 } else { calc.pow(2.0, int(calc.round(calc.log(largest, base: 2)))) }
   let matrix = ()
   for condition in parsed {
-    let x = text-to-float(condition.x)
+    let x = text-to-float(condition.x) / scale
     let row = ()
     for i in range(count) {
       let (factor, exponent) = derive-power(i, condition.order)
       row.push(if factor == 0 { 0 } else if exponent == 0 { factor } else { factor * calc.pow(x, exponent) })
     }
-    row.push(text-to-float(condition.y))
+    row.push(text-to-float(condition.y) * calc.pow(scale, condition.order))
     matrix.push(row)
   }
 
@@ -253,7 +278,7 @@
       }
     }
   }
-  let coefficients = matrix.map(row => row.last())
+  let coefficients = matrix.enumerate().map(((i, row)) => row.last() / calc.pow(scale, i))
 
   // Dasselbe mit Brüchen für exakte Koeffizienten
   let exact-coefficients = if notation == "fraction" {
@@ -283,6 +308,9 @@
         (exact.at(i), exact.at(pivot-row)) = (exact.at(pivot-row), exact.at(i))
       }
       let pivot = exact.at(i).at(i)
+      if rational-is-zero(pivot) {
+        fail("mm-mathe", "steckbrief", "die Bedingungen legen die Funktion nicht eindeutig fest (das Gleichungssystem hat keine eindeutige Lösung) – Bedingungen prüfen")
+      }
       for j in range(i, count + 1) {
         exact.at(i).at(j) = rational-div(exact.at(i).at(j), pivot)
       }
@@ -300,7 +328,16 @@
     exact.map(row => row.last())
   } else { () }
 
-  let number(value, digits: 2) = format-number(value, notation, digits: digits)
+  // Gegebene Zahl aus einer Bedingung: alle Stellen, wie sie dastehen
+  let given(source) = if notation == "fraction" {
+    format-rational(text-to-rational(source))
+  } else if notation == "decimal" and source.match(regex("[/eE]")) == none {
+    let shown = source.trim("+", at: start).trim(".", at: end)
+    if shown.starts-with(regex("-?\\.")) { shown = shown.replace(".", "0.") }
+    zero-num(shown, decimal-separator: ",")
+  } else {
+    format-number(text-to-float(source), notation, exact: true)
+  }
 
   // Gleichungen des Systems, einzeln und als Zeilen einer Matrix
   let equations = ()
@@ -314,11 +351,15 @@
       let (factor, exponent) = derive-power(i, condition.order)
       if factor != 0 {
         let value = if exponent == 0 { factor } else { factor * calc.pow(x, exponent) }
-        let name = coefficient-names.at(degree - i)
-        let term = if calc.abs(calc.abs(value) - 1) < 0.01 {
+        let name = math.italic(coefficient-names.at(degree - i))
+        // Endliche Faktoren stehen genau da, sonst hätte das System andere Lösungen
+        let term = if value == 0 { $0#name$ } else if notation == "fraction" {
+          let size = rational-abs(rational-mul((factor, 1), range(exponent).fold((1, 1), (power, _) => rational-mul(power, text-to-rational(condition.x)))))
+          if rational-is-one(size) { $#name$ } else { $#format-rational(size)#name$ }
+        } else if calc.abs(value) == 1 {
           $#name$
         } else {
-          let shown = number(calc.abs(value))
+          let shown = format-number(calc.abs(value), notation, exact: true)
           $#shown#name$
         }
         if terms.len() == 0 {
@@ -331,7 +372,7 @@
       }
     }
 
-    let right-side = number(text-to-float(condition.y))
+    let right-side = given(condition.y)
     widest-row = calc.max(widest-row, cells.len())
     system-rows.push((cells: cells, right-side: right-side))
     equations.push(if terms.len() == 0 {
@@ -352,16 +393,16 @@
   let condition-rows = parsed.map(condition => {
     let primes = if condition.order == 0 { [] } else { math.primes(condition.order) }
     (
-      $f^#primes (#number(text-to-float(condition.x)))$,
+      $f^#primes (#given(condition.x))$,
       $ = $,
-      $#number(text-to-float(condition.y))$,
+      $#given(condition.y)$,
     )
   })
 
   let ansatz = {
     let equation = none
     for i in range(degree, -1, step: -1) {
-      let name = coefficient-names.at(degree - i)
+      let name = math.italic(coefficient-names.at(degree - i))
       let term = if i == 0 { $#name$ } else if i == 1 { $#name\x$ } else { $#name\x^#i$ }
       equation = if equation == none { $f(x) = #term$ } else { $#equation + #term$ }
     }
@@ -384,8 +425,8 @@
       let value = coefficients.at(i)
       if calc.abs(value) >= tolerance {
         let size = calc.abs(value)
-        let is-one = calc.abs(size - 1) < 0.01
-        let shown = number(size, digits: digits)
+        let is-one = rounds-to-one(size, digits)
+        let shown = format-number(size, notation, digits: digits)
         let term = if i == 0 {
           $#shown$
         } else if i == 1 {
@@ -439,7 +480,14 @@
       format-polynomial(digits: digits)
     },
     function: evaluate,
-    conditions: conditions.map(condition => eval("$" + condition + "$")),
+    conditions: conditions.map(condition => {
+      // Als Text gesetzt, damit das Komma keinen Abstand wie in einer Aufzählung bekommt
+      let shown = condition.replace("−", "-").replace(regex("(\\d*)[.,](\\d+)"), found => {
+        let (whole, decimals) = found.captures
+        "\"" + (if whole == "" { "0" } else { whole }) + "," + decimals + "\""
+      })
+      eval("$" + shown + "$")
+    }),
     condition-system: [$mat(delim: "|", column-gap: #0.2em, align: #right, ..#condition-rows)$],
     equations: equations,
     system: [$mat(delim: "|", column-gap: #0.2em, align: #right, ..#system-layout)$],

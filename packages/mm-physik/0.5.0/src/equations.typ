@@ -3,6 +3,8 @@
 // zugesicherte Schnittstelle.
 #import "@preview/zero:0.5.0": num as zero-num
 #import "@preview/fancy-units:0.1.1": unit as fancy-unit
+#import "units.typ": prefix-scale
+#import "rounding.typ": round-half-up, split-scientific, rounds-to-one
 #import "internal/check.typ": fail, check-named, check-positional, check-type, check-value
 
 /// Setzt eine Zahl dezimal oder in wissenschaftlicher Schreibweise.
@@ -13,17 +15,8 @@
 /// -> content, str
 #let format-number(value, notation: "decimal", digits: 2) = {
   if notation == "scientific" {
-    let exponent = if value == 0 { 0 } else { calc.floor(calc.log(calc.abs(value), base: 10)) }
-    let mantissa = value / calc.pow(10, exponent)
-
-    // Ganzzahlige Mantisse ohne Nachkommastellen
-    let clean-mantissa = if calc.round(mantissa, digits: 10) == calc.round(mantissa) {
-      int(calc.round(mantissa))
-    } else {
-      mantissa
-    }
-    let shown = zero-num(str(clean-mantissa), decimal-separator: ",", digits: digits)
-
+    let (mantissa, exponent) = split-scientific(value, digits)
+    let shown = zero-num(str(mantissa), decimal-separator: ",", digits: digits)
     if exponent == 0 {
       shown
     } else if exponent == 1 {
@@ -31,13 +24,12 @@
     } else {
       $#shown dot 10^#exponent$
     }
+  } else if calc.abs(value) < 1e15 and calc.round(value, digits: 10) == calc.round(value) {
+    // ganzzahlig: keine Nachkommastellen
+    str(int(calc.round(value)))
   } else {
-    if calc.round(value, digits: 10) == calc.round(value) {
-      // ganzzahlig: keine Nachkommastellen
-      str(int(calc.round(value)))
-    } else {
-      zero-num(value, decimal-separator: ",", digits: digits)
-    }
+    // `digits` von zero schneidet ab, deshalb vorher runden
+    zero-num(str(round-half-up(value, digits)), decimal-separator: ",", digits: digits)
   }
 }
 
@@ -110,9 +102,9 @@
 ) = {
   if calc.abs(coefficient) < tolerance { return (skip: true) }
 
-  // Ein Koeffizient nahe 1 oder -1 wird nicht ausgeschrieben.
+  // Ein Koeffizient, der gerundet 1 oder -1 ist, wird nicht ausgeschrieben.
   let magnitude = calc.abs(coefficient)
-  let is-one = calc.abs(magnitude - 1) < 0.01
+  let is-one = rounds-to-one(magnitude, digits)
   let shown = if is-one { "" } else { format-number(magnitude, notation: notation, digits: digits) }
 
   let term = if x-power == 0 {
@@ -162,7 +154,7 @@
 /// - coefficients (array): Koeffizienten, der höchste zuerst
 /// - x-name (content): Variable
 /// - notation (str): `"decimal"` oder `"scientific"`
-/// - tolerance (float): Nullschwelle für alle Summanden nach dem ersten
+/// - tolerance (float): Nullschwelle; ein kleinerer Summand entfällt
 /// - digits (int): Nachkommastellen
 /// -> content
 #let format-simple-equation(
@@ -172,42 +164,17 @@
   tolerance: 1e-10,
   digits: 2,
 ) = {
-  let shown = coefficients.map(k => format-number(calc.abs(k), notation: notation, digits: digits))
-
-  // erster Summand: x^1 wird als x geschrieben, das Vorzeichen bleibt erhalten
-  let first-power = coefficients.len() - 1
-  let equation = if coefficients.at(0) < 0 {
-    if first-power == 0 {
-      $y = -#shown.at(0)$
-    } else if first-power == 1 {
-      $y = -#shown.at(0) #x-name$
-    } else {
-      $y = -#shown.at(0) #x-name^#first-power$
+  let terms = ()
+  for (i, k) in coefficients.enumerate() {
+    if calc.abs(k) < tolerance { continue }
+    let power = coefficients.len() - 1 - i
+    let shown = if power > 0 and rounds-to-one(k, digits) { none } else {
+      format-number(calc.abs(k), notation: notation, digits: digits)
     }
-  } else {
-    if first-power == 0 {
-      $y = #shown.at(0)$
-    } else if first-power == 1 {
-      $y = #shown.at(0) #x-name$
-    } else {
-      $y = #shown.at(0) #x-name^#first-power$
-    }
+    let term = if power == 0 { $#shown$ } else if power == 1 { $#shown #x-name$ } else { $#shown #x-name^#power$ }
+    terms.push((term: term, is-negative: k < 0))
   }
-
-  for (i, k) in coefficients.slice(1).enumerate() {
-    let power = coefficients.len() - 2 - i
-    if calc.abs(k) >= tolerance {
-      let term = if power == 0 {
-        shown.at(i + 1)
-      } else if power == 1 {
-        $#shown.at(i + 1) #x-name$
-      } else {
-        $#shown.at(i + 1) #x-name^#power$
-      }
-      equation = if k >= 0 { $#equation + #term$ } else { $#equation - #term$ }
-    }
-  }
-  equation
+  build-equation($y$, terms)
 }
 
 /// Sind beide Einheiten angegeben? Nur dann trägt die Gleichung Einheiten.
@@ -225,7 +192,7 @@
 /// - y (any): der übergebene Wert von `y`
 /// - notation (any): der übergebene Wert von `notation`
 /// - tolerance (any): der übergebene Wert von `tolerance`
-/// - deprecated (arguments): der Sink der Regression
+/// - unknown (arguments): der Sink der Regression
 /// - example (str): Beispielaufruf für die Abhilfe
 /// - allowed (array): alle benannten Parameter der Regression
 /// -> none
@@ -235,16 +202,15 @@
   y,
   notation,
   tolerance,
-  deprecated,
+  unknown,
   example: "",
   allowed: ("x", "y", "notation", "tolerance"),
 ) = {
-  check-positional("mm-physik", caller, deprecated, hint: "die Messreihen benannt schreiben: `" + example + "`")
+  check-positional("mm-physik", caller, unknown, hint: "die Messreihen benannt schreiben: `" + example + "`")
   check-named(
     "mm-physik",
     caller,
-    deprecated,
-    renamed: (precision: "tolerance", grad: "degree"),
+    unknown,
     allowed: allowed,
   )
   for (name, value) in (x: x, y: y) {
@@ -262,7 +228,6 @@
     "notation",
     notation,
     ("decimal", "scientific"),
-    renamed: (dec: "decimal", sci: "scientific"),
   )
   check-type("mm-physik", caller, "tolerance", tolerance, (float, int), example: "1e-10")
 }
@@ -294,7 +259,11 @@
 ) = {
   let extract(data) = {
     if type(data) == dictionary and "values" in data {
-      (values: data.values, unit: data.at("unit", default: none), name: data.at("name", default: none))
+      // Werte mit Vorsatz in die Einheit umrechnen, die in der Gleichung steht
+      let unit = data.at("unit", default: none)
+      let factor = prefix-scale(data.at("prefix", default: none), unit)
+      let scale(value) = if type(value) in (int, float) and factor != 1 { value * factor } else { value }
+      (values: data.values.map(scale), unit: unit, name: data.at("name", default: none))
     } else {
       (values: data, unit: none, name: none)
     }
@@ -327,8 +296,8 @@
   let coefficients = solve(pairs)
   let math-digits(digits) = format(
     coefficients,
-    x-name: x-data.name,
-    y-name: y-data.name,
+    x-name: if x-data.name == none { $x$ } else { x-data.name },
+    y-name: if y-data.name == none { $y$ } else { y-data.name },
     x-unit: x-data.unit,
     y-unit: y-data.unit,
     notation: notation,

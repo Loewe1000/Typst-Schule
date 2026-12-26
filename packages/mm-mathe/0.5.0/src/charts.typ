@@ -1,6 +1,7 @@
 // Kreisdiagramm.
 #import "@preview/cetz:0.4.2": canvas
 #import "@preview/cetz-plot:0.1.3": chart
+#import "rounding.typ": round-half-up
 #import "internal/check.typ": fail, check-named, check-value, check-type, check-positional, show-value
 
 // Zehn Farben für die Segmente.
@@ -27,44 +28,6 @@
 
 #let stop(message) = fail("mm-mathe", "kreisdiagramm", message)
 
-// Alte Parameter, deren Abhilfe vom Wert abhängt. `legend` ist der neue
-// Schalter, kann aber noch einen alten Wert tragen.
-#let check-old-arguments(named, legend) = {
-  let shown(name, value) = "`" + name + ": " + show-value(value) + "`"
-
-  let old-positions = (r: "right", l: "left", t: "top", b: "bottom")
-  if type(legend) == str {
-    if legend in old-positions {
-      stop(shown("legend", legend) + " heißt jetzt `legend-position: \"" + old-positions.at(legend) + "\"`")
-    }
-    stop(
-      shown("legend", legend)
-        + " – `legend` ist ein Schalter (`true` oder `false`), die Lage steht in `legend-position: \"right\"`, `\"left\"`, `\"top\"` oder `\"bottom\"`",
-    )
-  }
-  if legend == none {
-    stop("`legend: none` gibt es nicht mehr – Argument löschen (die Legende steht rechts) oder `legend: false` schreiben")
-  }
-  if type(legend) == dictionary {
-    stop(
-      "`legend` als Dictionary gibt es nicht mehr – `legend: true` und `legend-position: \"right\"`, `\"left\"`, `\"top\"` oder `\"bottom\"` schreiben",
-    )
-  }
-  if "mode" in named {
-    let mode = named.mode
-    if mode == "percent" { stop(shown("mode", mode) + " heißt jetzt `percent: true`") }
-    if mode == "absolute" { stop(shown("mode", mode) + " heißt jetzt `percent: false`") }
-  }
-  if "radius" in named and type(named.radius) in (int, float) {
-    stop(
-      shown("radius", named.radius)
-        + " heißt jetzt `width: "
-        + str(calc.round(2 * named.radius, digits: 3))
-        + "cm` (der Durchmesser als Länge)",
-    )
-  }
-}
-
 /// Setzt ein Kreisdiagramm aus Paaren `(Beschriftung, Wert)`.
 ///
 /// ```typ
@@ -74,16 +37,16 @@
 /// )
 /// ```
 ///
-/// - items (array): Segmente als Array aus Paaren `(Beschriftung, Wert)`
+/// - items (array): Segmente als Array aus Paaren `(Beschriftung, Wert)`; Werte ab 0, die Summe muss nicht 100 sein
 /// - legend (bool): Legende zeigen
 /// - legend-position (str): Lage der Legende: `"right"`, `"left"`, `"top"` oder `"bottom"`
-/// - labeled (bool): den Wert auf jedes Segment schreiben
-/// - percent (bool): hinter den Wert ein Prozentzeichen setzen; die Werte selbst werden nicht umgerechnet
+/// - labeled (bool): jedes Segment beschriften
+/// - percent (bool): den Anteil in Prozent auf das Segment schreiben, auf eine Nachkommastelle gerundet; `false` = der Wert selbst
 /// - text-fill (color): Textfarbe der Werte auf den Segmenten
 /// - accents (auto, array): Farben der Segmente der Reihe nach; `auto` = Palette des Pakets
 /// - stroke (none, length, color, stroke, dictionary): Rand der Segmente
 /// - width (length): Durchmesser des Kreises
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> content
 #let kreisdiagramm(
   items,
@@ -95,34 +58,18 @@
   accents: auto,
   stroke: black,
   width: 5cm,
-  ..deprecated,
+  ..unknown,
 ) = {
   check-positional(
     "mm-mathe",
     "kreisdiagramm",
-    deprecated,
+    unknown,
     hint: "alle Segmente in ein Array setzen: `kreisdiagramm(((\"A\", 30), (\"B\", 70)))`",
   )
-  check-old-arguments(deprecated.named(), legend)
   check-named(
     "mm-mathe",
     "kreisdiagramm",
-    deprecated,
-    renamed: (
-      "show-percentage": "labeled",
-      "label-color": "text-fill",
-      mode: "percent",
-      colors: "accents",
-      "slice-style": "accents",
-      radius: "width",
-    ),
-    removed: (
-      gap: "die Segmente liegen ohne Lücke aneinander",
-      "value-key": "`items` sind immer Paare `(Beschriftung, Wert)`",
-      "label-key": "`items` sind immer Paare `(Beschriftung, Wert)`",
-      "inner-label": "`labeled`, `percent` und `text-fill` bestimmen die Beschriftung der Segmente",
-      "outer-label": "`labeled`, `percent` und `text-fill` bestimmen die Beschriftung der Segmente",
-    ),
+    unknown,
     allowed: ("legend", "legend-position", "labeled", "percent", "text-fill", "accents", "stroke", "width"),
   )
   check-type("mm-mathe", "kreisdiagramm", "items", items, array, example: "((\"Äpfel\", 35), (\"Birnen\", 45))")
@@ -134,6 +81,16 @@
           + "` in `items` ist kein Paar aus Beschriftung und Zahl – zum Beispiel `(\"Äpfel\", 35)`",
       )
     }
+    if item.at(1) < 0 {
+      stop("Eintrag `" + show-value(item) + "` in `items` ist negativ – ein Kreisdiagramm zeigt Anteile, alle Werte müssen mindestens 0 sein")
+    }
+  }
+  if items.len() == 0 {
+    stop("`items` ist leer – mindestens ein Paar angeben, zum Beispiel `((\"Äpfel\", 35), (\"Birnen\", 45))`")
+  }
+  let total = items.map(item => item.at(1)).sum()
+  if total == 0 {
+    stop("alle Werte in `items` sind 0 – mindestens ein Wert muss größer als 0 sein")
   }
   check-type("mm-mathe", "kreisdiagramm", "legend", legend, bool)
   check-value(
@@ -142,7 +99,6 @@
     "legend-position",
     legend-position,
     legend-settings.keys(),
-    renamed: (r: "right", l: "left", t: "top", b: "bottom"),
   )
   check-type("mm-mathe", "kreisdiagramm", "labeled", labeled, bool)
   check-type("mm-mathe", "kreisdiagramm", "percent", percent, bool)
@@ -154,12 +110,15 @@
     stop("`width: " + show-value(width) + "` – eine Länge ohne `em` angeben, zum Beispiel `5cm`")
   }
 
+  // Ein Segment ohne Fläche bekommt keine Beschriftung
+  let written(value) = if value == 0 { none } else {
+    let shown = if percent { round-half-up(value / total * 100, 1) } else { calc.round(float(value), digits: 10) }
+    text(text-fill, str(float(shown)).replace(".", ",") + if percent { "%" })
+  }
   let inner-label = if not labeled {
     (content: none)
-  } else if percent {
-    (content: (value, label) => [#text(text-fill, str(value) + "%")], radius: 130%)
   } else {
-    (content: (value, label) => [#text(text-fill, str(value))], radius: 130%)
+    (content: (value, label) => written(value), radius: 130%)
   }
 
   canvas({

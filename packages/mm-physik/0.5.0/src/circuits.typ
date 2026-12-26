@@ -29,7 +29,7 @@
 /// - kind (str): Darstellung bei Gleichstrom: `"symbol"` (zwei Kreise mit Plus und Minus) oder `"bars"` (langer und kurzer Strich)
 /// - flipped (bool): Polarität vertauschen
 /// - flipped-labels (bool): Plus und Minus auf die andere Seite des Symbols setzen
-/// - ..args (arguments): weitere Knoten und zap-Argumente (`label`, `scale`, `stroke` …), gehen unverändert an `zap.component`; alte Namen und Tippfehler der eigenen Parameter brechen vorher ab
+/// - ..args (arguments): weitere Knoten und zap-Argumente (`label`, `scale`, `stroke` …), gehen unverändert an `zap.component`; Tippfehler der eigenen Parameter brechen vorher ab
 /// -> content
 #let source(
   name,
@@ -40,26 +40,17 @@
   flipped-labels: false,
   ..args,
 ) = {
-  // Alte Namen abfangen; alles andere geht an zap.
-  let old-names = (variant: "kind", "flipped-side": "flipped-labels")
-  let given = args.named()
-  let old = (:)
-  // Namen, die zap.component selbst kennt; sie sind nie ein Tippfehler.
+  // Tippfehler der eigenen Namen abfangen; alles andere geht an zap.
+  // Namen, die zap.component selbst kennt, sind nie ein Tippfehler.
   let zap-names = ("draw", "label", "i", "f", "u", "n", "position", "scale", "rotate", "debug", "style", "stroke", "fill", "wires", "radius", "width", "height", "padding")
   let own-names = ("current", "kind", "flipped", "flipped-labels")
-  for key in given.keys() {
-    if key in old-names {
-      old.insert(key, given.at(key))
-    } else if key not in zap-names and nearest(key, own-names + old-names.keys()) != none {
-      // Tippfehler eines eigenen Namens: nicht an zap durchreichen
-      old.insert(key, given.at(key))
+  for (key, value) in args.named() {
+    if key not in zap-names and nearest(key, own-names) != none {
+      check-named("mm-physik", "source", ((key): value), allowed: own-names)
     }
   }
-  if kind != "symbol" { old.insert("kind", kind) }
-  if flipped-labels != false { old.insert("flipped-labels", flipped-labels) }
-  check-named("mm-physik", "source", old, renamed: old-names, allowed: own-names)
-  check-value("mm-physik", "source", "current", current, ("direct", "alternating"), renamed: (dc: "direct", ac: "alternating"))
-  check-value("mm-physik", "source", "kind", kind, ("symbol", "bars"), renamed: (lines: "bars"))
+  check-value("mm-physik", "source", "current", current, ("direct", "alternating"))
+  check-value("mm-physik", "source", "kind", kind, ("symbol", "bars"))
   check-type("mm-physik", "source", "flipped", flipped, bool)
   check-type("mm-physik", "source", "flipped-labels", flipped-labels, bool)
 
@@ -110,8 +101,7 @@
     }
   }
 
-  let rest = arguments(..args.pos(), ..given.pairs().filter(((key, value)) => key not in old-names).to-dict())
-  component("source", name, node, draw: sketch, style: style, ..rest)
+  component("source", name, node, draw: sketch, style: style, ..args)
 }
 
 /// Zeichnet ein Multimeter (Kreis mit Zeiger) in einen `schaltkreis`.
@@ -157,7 +147,7 @@
 /// - node (any): erster Knoten (zap-Koordinate)
 /// - ..args (arguments): weitere Knoten und zap-Argumente, gehen unverändert an `zap.component`
 /// -> content
-#let ammeter(name, node, ..args) = lettered-component("amperemeter", [A], name, node, args)
+#let ammeter(name, node, ..args) = lettered-component("ammeter", [A], name, node, args)
 
 /// Zeichnet ein Voltmeter (Kreis mit V) in einen `schaltkreis`.
 ///

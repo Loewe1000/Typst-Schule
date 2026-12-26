@@ -22,7 +22,7 @@
 /// - arrows (array): Sprünge als Bögen über dem Strahl: Dictionaries `(from: 2, to: 5, body: $+3$)`
 /// - accent (color): Farbe der Marken und Sprünge
 /// - width (length): Breite des Strahls ohne die Pfeilspitze
-/// - ..deprecated (arguments): fängt falsche Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// -> content
 #let zahlenstrahl(
   domain: (0, 10),
@@ -33,14 +33,13 @@
   arrows: (),
   accent: rgb("#C0392B"),
   width: 12cm,
-  ..deprecated,
+  ..unknown,
 ) = {
-  check-positional("mm-mathe", "zahlenstrahl", deprecated, hint: "den Bereich benennen: `zahlenstrahl(domain: (0, 10))`")
+  check-positional("mm-mathe", "zahlenstrahl", unknown, hint: "den Bereich benennen: `zahlenstrahl(domain: (0, 10))`")
   check-named(
     "mm-mathe",
     "zahlenstrahl",
-    deprecated,
-    renamed: (range: "domain", labels: "numbers", jumps: "arrows"),
+    unknown,
     allowed: ("domain", "step", "numbers", "marks", "blanks", "arrows", "accent", "width"),
   )
   let is-number(value) = type(value) in (int, float)
@@ -72,7 +71,6 @@
         "mm-mathe",
         "zahlenstrahl",
         entry,
-        renamed: (pos: "at", label: "body", content: "body", color: "accent"),
         allowed: allowed,
         what: "Schlüssel",
       )

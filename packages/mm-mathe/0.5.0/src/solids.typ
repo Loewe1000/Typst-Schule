@@ -78,7 +78,6 @@
     "mm-mathe",
     "quader",
     items,
-    renamed: (sides: "labels", scale: "unit", color: "fill", diagonal: "diagonals"),
     allowed: ("labels", "corners", "diagonals", "hidden", "fill", "stroke", "accent", "unit", "canvas"),
   )
   let measures = solid-sizes("quader", items, 3, "Breite, Tiefe und Höhe angeben: `quader(4, 3, 2)`")
@@ -155,7 +154,6 @@
     "mm-mathe",
     "netz",
     items,
-    renamed: (names: "faces", scale: "unit", color: "fill"),
     allowed: ("labels", "faces", "fill", "stroke", "unit", "canvas"),
   )
   check-type("mm-mathe", "netz", "labels", labels, (auto, none, array, dictionary), example: "(a: [4 cm])")
@@ -243,7 +241,6 @@
     "mm-mathe",
     "pyramide",
     items,
-    renamed: (sides: "labels", scale: "unit", color: "fill"),
     allowed: ("labels", "corners", "hidden", "fill", "stroke", "accent", "unit", "canvas"),
   )
   let count = if items.pos().len() == 3 { 3 } else { 2 }

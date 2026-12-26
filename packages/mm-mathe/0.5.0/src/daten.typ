@@ -13,7 +13,9 @@
   "G": 1e9, // Giga
   "M": 1e6, // Mega
   "k": 1e3, // Kilo
+  "h": 1e2, // Hekto
   "": 1,
+  "d": 1e-1, // Dezi
   "c": 1e-2, // Zenti
   "m": 1e-3, // Milli
   "u": 1e-6, // Mikro (μ)
@@ -42,10 +44,26 @@
   if prefix == none or prefix == auto {
     1
   } else if is-power-prefix(prefix) {
-    calc.pow(10, int(prefix.slice(1)))
+    calc.pow(10.0, int(prefix.slice(1)))
   } else if prefix in prefix-factors {
     prefix-factors.at(prefix)
   } else {
     1
   }
+}
+
+/// Faktor des Vorsatzes für die Werte einer Reihe. Bei einer Einheit mit
+/// Hochzahl gilt der Vorsatz mit: `prefix: "c"` vor `"m²"` ist 10⁻⁴.
+///
+/// - prefix (none, auto, str): Vorsatz
+/// - unit (str, content, none): Einheit
+/// -> int, float
+#let prefix-scale(prefix, unit) = {
+  let factor = prefix-factor(prefix)
+  let source = if type(unit) == str { unit.trim() } else if type(unit) == content and unit.has("text") { unit.text.trim() } else { none }
+  if type(prefix) != str or is-power-prefix(prefix) or source == none { return factor }
+  let found = source.match(regex("^[^/·⋅*^²³⁻¹\\s\\d]+(?:\\^?(\\d)|([²³]))"))
+  if found == none { return factor }
+  let power = if found.captures.at(0) != none { int(found.captures.at(0)) } else if found.captures.at(1) == "²" { 2 } else { 3 }
+  calc.pow(float(factor), power)
 }

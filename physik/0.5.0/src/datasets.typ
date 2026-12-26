@@ -1,7 +1,7 @@
 // Datensätze und Messwerttabelle.
 #import "@schule/random:0.0.1": rand
 #import "internal/check.typ": fail, check-named, check-type, check-not-empty, show-value
-#import "units.typ": check-prefix, prefix-factor, split-unit-prefix, convert-unit, apply-auto-prefix, render-measurement-table
+#import "units.typ": check-prefix, prefix-factor, unit-scale, convert-unit, apply-auto-prefix, render-measurement-table
 
 // Altes `auto-einheit`: die Abhilfe hängt vom Wert und vom gesetzten `prefix`
 // ab, deshalb vor `check-named` und nicht über `renamed`.
@@ -231,7 +231,7 @@
 
   // Schritt 1: Eingabewerte in Basiseinheiten umrechnen
   let inputs = datasets.map(dataset => {
-    let factor = prefix-factor(dataset.at("prefix", default: none)) * split-unit-prefix(dataset.at("unit", default: none)).at(0)
+    let factor = unit-scale(dataset.at("prefix", default: none), dataset.at("unit", default: none))
     dataset.values.map(value => if is-blank(value) { none } else { value * factor })
   })
 
@@ -247,7 +247,7 @@
   }
 
   // Schritt 3: Ergebnis in die Zieleinheit umrechnen
-  let target-factor = prefix-factor(prefix) * split-unit-prefix(unit).at(0)
+  let target-factor = unit-scale(prefix, unit)
   results = results.map(value => if value == none { none } else { value / target-factor })
 
   // Schritt 4: zufälliger Fehler

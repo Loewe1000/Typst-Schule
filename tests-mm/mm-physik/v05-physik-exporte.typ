@@ -10,10 +10,6 @@
   "exponentielle-regression", "potenz-regression", "polynom-regression",
   "schaltkreis", "source", "multimeter", "lamp", "ammeter", "voltmeter", "motor", "generator",
   "konstante", "constants", "internal",
-  // abbrechende Stubs alter Funktionsnamen
-  "lineare_regression", "quadratische_regression", "wurzel_regression",
-  "exponentielle_regression", "potenz_regression", "polynom_regression",
-  "simple-source", "amperemeter",
 )
 #let vorhanden = dictionary(physik).keys()
 #let fehlend = erwartet.filter(name => name not in vorhanden)

@@ -1,18 +1,12 @@
 #import "@preview/zero:0.5.0": num as znum
 #import "@preview/fancy-units:0.1.1": unit
+#import "messwerttabellen.typ": praefix-faktor, ist-potenz-praefix, einheit-mit-praefix
+#import "runden.typ": round-half-up, split-scientific, rounds-to-one
 
 #let format-number(value, notation: "dec", digits: 2) = {
   if notation == "sci" {
-    let exp = if value == 0 { 0 } else { calc.floor(calc.log(calc.abs(value), base: 10)) }
-    let mantissa = value / calc.pow(10, exp)
-
-    // Prüfe ob mantissa ganzzahlig ist
-    let clean-mantissa = if calc.round(mantissa, digits: 10) == calc.round(mantissa) {
-      int(calc.round(mantissa))
-    } else {
-      mantissa
-    }
-    let mantissa_formatted = znum(str(clean-mantissa), decimal-separator: ",", digits: digits)
+    let (mantissa, exponent: exp) = split-scientific(value, digits)
+    let mantissa_formatted = znum(str(mantissa), decimal-separator: ",", digits: digits)
 
     if exp == 0 {
       mantissa_formatted
@@ -28,7 +22,8 @@
       str(int(calc.round(value)))
     } else {
       // Hat Nachkommastellen -> mit znum formatieren
-      znum(value, decimal-separator: ",", digits: digits)
+      // `digits` schneidet ab, deshalb vorher runden
+      znum(str(round-half-up(value, digits)), decimal-separator: ",", digits: digits)
     }
   }
 }
@@ -73,7 +68,7 @@
 
   // Prüfe ob Koeffizient nahe bei 1 oder -1 ist
   let abs-koeff = calc.abs(koeff)
-  let koeff-ist-eins = calc.abs(abs-koeff - 1) < 0.01
+  let koeff-ist-eins = rounds-to-one(abs-koeff, digits)
 
   let koeff-str = if koeff-ist-eins { "" } else { format-number(abs-koeff, notation: notation, digits: digits) }
 
@@ -120,13 +115,15 @@
 
   // Erste Term: berücksichtige x^1 -> x
   let first-pow = koeffs.len() - 1
-  let eq = if first-pow == 0 {
-    $y = #strs.at(0)$
+  let first-term = if first-pow == 0 {
+    $#strs.at(0)$
   } else if first-pow == 1 {
-    $y = #strs.at(0) #x-name$
+    $#strs.at(0) #x-name$
   } else {
-    $y = #strs.at(0) #x-name^#first-pow$
+    $#strs.at(0) #x-name^#first-pow$
   }
+  // Vorzeichen des ersten Koeffizienten mitschreiben
+  let eq = if koeffs.at(0) < 0 { $y = -#first-term$ } else { $y = #first-term$ }
 
   for (i, k) in koeffs.slice(1).enumerate() {
     let pow = koeffs.len() - 2 - i
@@ -148,7 +145,12 @@
 #let regression(x_param, y_param, algorithmus, format-function, koeffizienten-namen: (), min-punkte: 2, notation: "dec", precision: 1e-10) = {
   let extract-data(param) = {
     if type(param) == dictionary and "werte" in param {
-      (werte: param.werte, einheit: param.einheit, name: param.name)
+      // Das Präfix gehört zur Einheit in der Gleichung (V/mA); die Zahlen bleiben wie im Datensatz
+      let prefix = param.at("prefix", default: "1")
+      let einheit = einheit-mit-praefix(prefix, param.einheit)
+      let faktor = if ist-potenz-praefix(prefix) { praefix-faktor(prefix, param.einheit) } else { 1 }
+      let skaliert(wert) = if type(wert) in (int, float) and faktor != 1 { wert * faktor } else { wert }
+      (werte: param.werte.map(skaliert), einheit: einheit, name: param.name)
     } else {
       (werte: param, einheit: none, name: none)
     }
@@ -388,11 +390,11 @@
     let (a, b) = (koeff.at(0), koeff.at(1))
 
     // Prüfe ob a nahe bei 1 ist (dann wird nur "x" statt "1·x" angezeigt)
-    let a_ist_eins = calc.abs(a - 1) < 0.01
+    let a_ist_eins = a > 0 and rounds-to-one(a, digits)
     let a_str = if a_ist_eins { "" } else { format-number(a, notation: notation, digits: digits) }
 
     // Prüfe ob b nahe bei 1 ist (dann wird "e^(...)" statt "1·e^(...)" angezeigt)
-    let b_ist_eins = calc.abs(b - 1) < 0.01
+    let b_ist_eins = rounds-to-one(b, digits)
     let b_str = if b_ist_eins { "" } else { format-number(b, notation: notation, digits: digits) }
 
     if x_einheit != none and x_einheit != "" and y_einheit != none and y_einheit != "" {
@@ -466,7 +468,7 @@
 
   let format-func(koeff, x_name: none, y_name: none, x_einheit: none, y_einheit: none, notation: "dec", precision: 1e-10, digits: 2) = {
     let (a, m) = (koeff.at(0), koeff.at(1))
-    let a_ist_eins = calc.abs(a - 1) < 0.01
+    let a_ist_eins = rounds-to-one(a, digits)
     let m_str = format-number(m, notation: notation, digits: digits)
 
     if x_einheit != none and x_einheit != "" and y_einheit != none and y_einheit != "" {
@@ -573,7 +575,7 @@
       for i in range(koeff.len() - 1, -1, step: -1) {
         if calc.abs(koeff.at(i)) >= precision {
           let abs_koeff = calc.abs(koeff.at(i))
-          let koeff_ist_eins = calc.abs(abs_koeff - 1) < 0.01
+          let koeff_ist_eins = rounds-to-one(abs_koeff, digits)
 
           let term = if i == 0 {
             // Konstanter Term: immer anzeigen

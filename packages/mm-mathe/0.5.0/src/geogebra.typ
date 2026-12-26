@@ -2,8 +2,12 @@
 #import "internal.typ": geogebra-menu-button, geogebra-approximate-button
 #import "internal/check.typ": check-named, check-type, check-positional
 
+// Die serifenlose Schrift liegt Typst nicht bei, die zweite schon.
+#let math-fonts = ("New Computer Modern Sans Math", "New Computer Modern Math")
+
 /// Setzt Formeln wie in der GeoGebra-Oberfläche: aufrecht, serifenlos und
-/// abgesetzt, in der Schrift „New Computer Modern Sans Math“.
+/// abgesetzt, in der Schrift „New Computer Modern Sans Math“. Ist sie nicht
+/// installiert, tritt „New Computer Modern Math“ an ihre Stelle.
 ///
 /// ```typ
 /// #geogebra-style[
@@ -15,8 +19,8 @@
 /// -> content
 #let geogebra-style(body) = {
   show math.equation: it => {
-    show text: set text(font: "New Computer Modern Sans Math")
-    set text(font: "New Computer Modern Sans Math", weight: "regular")
+    show text: set text(font: math-fonts)
+    set text(font: math-fonts, weight: "regular")
     math.upright(math.display(it))
   }
   set align(left)
@@ -31,21 +35,20 @@
 ///
 /// - menu (bool): die drei Punkte am rechten Rand zeigen
 /// - approximate (bool): die lila Schaltfläche „≈“ (Näherungswert) zeigen
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Namen ab, nimmt nichts an
 /// - body (content): Inhalt der Zelle, üblicherweise eine Formel
 /// -> content
-#let geogebra-cell(menu: true, approximate: false, ..deprecated, body) = {
+#let geogebra-cell(menu: true, approximate: false, ..unknown, body) = {
   check-positional(
     "mm-mathe",
     "geogebra-cell",
-    deprecated,
+    unknown,
     hint: "eine Zelle hat genau einen Inhalt; mehrere Zellen setzt `geogebra-algebra`",
   )
   check-named(
     "mm-mathe",
     "geogebra-cell",
-    deprecated,
-    renamed: (approx: "approximate"),
+    unknown,
     allowed: ("menu", "approximate"),
   )
   check-type("mm-mathe", "geogebra-cell", "menu", menu, bool)
@@ -83,7 +86,7 @@
 /// - columns (auto, int, relative, fraction, array): Spalten wie bei `table`
 /// - inset (relative, dictionary): Innenabstand der Zellen
 /// - approximate-last (bool): die letzte Zelle bekommt die Schaltfläche „≈“
-/// - ..cells (arguments): Positionsargumente sind die Zellen; benannte Argumente nimmt der Sink nicht an, er fängt nur alte Namen ab
+/// - ..cells (arguments): Positionsargumente sind die Zellen; benannte Argumente nimmt der Sink nicht an, er fängt nur unbekannte Namen ab
 /// -> content
 #let geogebra-algebra(
   stroke: 0.5pt + rgb("#DCDCDC"),
@@ -96,7 +99,6 @@
     "mm-mathe",
     "geogebra-algebra",
     cells,
-    renamed: ("last-has-approx": "approximate-last"),
     allowed: ("stroke", "columns", "inset", "approximate-last"),
   )
   check-type("mm-mathe", "geogebra-algebra", "approximate-last", approximate-last, bool)

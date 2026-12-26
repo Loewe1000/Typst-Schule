@@ -69,7 +69,7 @@
   if prefix == none or prefix == auto {
     1
   } else if is-power-prefix(prefix) {
-    calc.pow(10, int(prefix.slice(1)))
+    calc.pow(10.0, int(prefix.slice(1)))
   } else if prefix in prefix-factors {
     prefix-factors.at(prefix)
   } else {
@@ -77,20 +77,75 @@
   }
 }
 
-/// Trennt einen Vorsatz vom Anfang einer Einheit. Einbuchstabige Einheiten und
-/// `"kg"` haben keinen Vorsatz.
-///
-/// - unit (any): Einheit; nur Text wird zerlegt
-/// -> array
-#let split-unit-prefix(unit) = {
-  if unit != none and type(unit) == str and unit.len() > 1 and unit != "kg" {
-    for (key, factor) in prefix-factors {
-      if key != "" and unit.starts-with(key) {
-        return (factor, unit.slice(key.len()))
+// Einheiten, die einen Vorsatz tragen können, und weitere bekannte Einheiten.
+// Die zweite Liste sieht zum Teil aus wie Vorsatz und Einheit (min, ha, PS).
+#let _vorsatz-einheiten = (
+  "m", "g", "s", "A", "K", "mol", "cd", "Hz", "N", "Pa", "J", "W", "C", "V", "F", "ohm", "Ohm", "Ω", "Ω", "S", "Wb",
+  "T", "H", "lm", "lx", "Bq", "Gy", "Sv", "eV", "Wh", "Ah", "VA", "l", "L", "bar", "cal", "B", "Bit", "bit",
+)
+#let _feste-einheiten = (
+  "kg", "min", "h", "d", "a", "rad", "sr", "t", "u", "ha", "PS", "pH", "dB", "atm", "Torr", "mmHg", "°C", "°", "%", "‰",
+)
+
+// Trennt einen Vorsatz ab, wenn der Rest eine bekannte Einheit ist und die
+// ganze Einheit nicht selbst schon eine ist: "mA" → (0.001, "A"), "min" → (1, "min").
+#let _vorsatz-trennen(einheit) = {
+  if type(einheit) == str and einheit not in _vorsatz-einheiten and einheit not in _feste-einheiten {
+    let einheit = einheit.replace(regex("^[µμ]"), "u")
+    for (vorsatz, faktor) in prefix-factors + (h: 1e2, d: 1e-1) {
+      if vorsatz != "" and einheit.starts-with(vorsatz) and einheit.slice(vorsatz.len()) in _vorsatz-einheiten {
+        return (faktor, einheit.slice(vorsatz.len()))
       }
     }
   }
-  (1, unit)
+  (1, einheit)
+}
+
+// Teile einer Einheit mit Hochzahl: "g/cm^3" → (("g", 1), ("cm", -3)).
+#let _einheit-teile(einheit) = {
+  let quelle = einheit.replace(regex("\\^\\((-?\\d+)\\)"), m => "^" + m.captures.at(0))
+  let (nenner, klammer) = (false, false)
+  let teile = ()
+  for treffer in quelle.matches(regex("([/·⋅*\\s()]*)([^/·⋅*\\s()^²³⁻¹\\d\\-]+)(?:\\^?(-?\\d+)|([²³]|⁻¹|⁻²|⁻³))?")) {
+    let (davor, name, zahl, hoch) = treffer.captures
+    if ")" in davor { (nenner, klammer) = (false, false) }
+    if "/" in davor { (nenner, klammer) = (true, "(" in davor) } else if not klammer { nenner = false }
+    let potenz = if zahl != none { int(zahl) } else if hoch == none { 1 } else { ("²": 2, "³": 3, "⁻¹": -1, "⁻²": -2, "⁻³": -3).at(hoch) }
+    teile.push((name, if nenner { -potenz } else { potenz }))
+  }
+  teile
+}
+
+// Faktor von einer Einheit zur Basiseinheit, Hochzahlen und Nenner mitgerechnet:
+// "mA" → 0.001, "m/s" → 1, "g" → 0.001 (kg), "cm²" → 0.0001.
+#let _einheit-faktor(einheit) = {
+  if type(einheit) != str { return 1 }
+  let faktor = 1
+  for (name, potenz) in _einheit-teile(einheit) {
+    let (wert, basis) = _vorsatz-trennen(name)
+    // Basiseinheit der Masse ist kg
+    if basis == "g" { wert *= 1e-3 }
+    if wert != 1 { faktor = if potenz > 0 { faktor * calc.pow(wert, potenz) } else { faktor / calc.pow(wert, -potenz) } }
+  }
+  faktor
+}
+
+// Ein Vorsatz gilt mit der Hochzahl der Einheit dahinter: "c" vor "m²" ist 10^-4.
+#let _vorsatz-potenz(faktor, einheit) = {
+  if type(einheit) != str or faktor == 1 { return faktor }
+  let teile = _einheit-teile(einheit)
+  if teile.len() == 0 or teile.first().at(1) <= 1 { faktor } else { calc.pow(float(faktor), teile.first().at(1)) }
+}
+
+/// Faktor von der angegebenen Einheit zur Basiseinheit, Vorsatz mitgerechnet.
+///
+/// - prefix (none, auto, str): Vorsatz
+/// - unit (str, content, none): Einheit
+/// -> int, float
+#let unit-scale(prefix, unit) = {
+  let factor = prefix-factor(prefix)
+  if type(prefix) == str and not is-power-prefix(prefix) { factor = _vorsatz-potenz(factor, unit) }
+  factor * _einheit-faktor(unit)
 }
 
 /// Wählt zu einem Wert den Vorsatz, mit dem er zwischen 1 und 1000 liegt.
@@ -100,25 +155,24 @@
 /// - unit (str, content, none): Einheit, mit oder ohne Vorsatz
 /// -> array
 #let convert-unit(value, unit) = {
-  if type(value) != float and type(value) != int {
-    return (1, unit)
+  if type(value) not in (float, int) or value == 0 { return (1, unit) }
+  let (current-factor, base-unit) = (1, unit)
+  if type(unit) == str and unit != "" {
+    // Große Massen bleiben in kg, kleine werden zu g, mg …
+    if unit == "kg" and calc.abs(value) >= 1 { return (1, unit) }
+    (current-factor, base-unit) = if unit == "kg" { (1e3, "g") } else { _vorsatz-trennen(unit) }
+    // Zusammengesetzte und unbekannte Einheiten bekommen keinen Vorsatz,
+    // Hekto und Dezi bleiben stehen
+    if base-unit not in _vorsatz-einheiten or current-factor in (1e2, 1e-1) { return (1, unit) }
   }
-  if calc.abs(value) == 0 {
-    return (1, unit)
-  }
-
-  // Hat die Einheit schon einen Vorsatz, wird zuerst auf die Basiseinheit gerechnet.
-  let (current-factor, base-unit) = split-unit-prefix(unit)
-  let base-value = value * current-factor
-
+  let base-value = calc.abs(value) * current-factor
   for (key, factor) in prefix-factors {
-    let scaled = calc.abs(base-value) / factor
+    // Der Rundungsrest von 0.001 / 1e-3 darf nicht zum nächsten Vorsatz führen
+    let scaled = calc.round(base-value / factor, digits: 9)
     if scaled >= 1 and scaled < 1000 {
-      let new-unit = if key == "" { base-unit } else { key + base-unit }
-      return (factor / current-factor, new-unit)
+      return (factor / current-factor, if key == "" { base-unit } else { key + base-unit })
     }
   }
-
   // Sehr große oder sehr kleine Zahlen: Basiseinheit ohne Vorsatz.
   (1 / current-factor, base-unit)
 }

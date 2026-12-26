@@ -1,5 +1,5 @@
 #import "@schule/random:0.0.1": *
-#import "@schule/physik:0.0.2": umrechnungseinheit
+#import "@schule/physik:0.0.2": praefix-faktor, ist-potenz-praefix, einheit-mit-praefix
 
 /// Rendert Teilaufgaben in einem mehrspaltigen Raster.
 ///
@@ -151,133 +151,8 @@
   let plots = args.pos()
   let named = args.named()
 
-  // Hilfsfunktion: Konvertiere content (Mathe) oder function zu function.
-  // Ergänzt math-to-str um deutsche Schulschreibweisen: Dezimalkomma
-  // (0,5 x), implizites Mal nach Variablen und Klammern (x e^x, x(x-2),
-  // (x-1)(x+2)) und Beträge (|x|).
-  let to-func(term) = {
-    if type(term) == function {
-      term
-    } else if type(term) == content {
-      let s = math-to-str(term)
-        .replace(regex("(\d)\s*,\s*(\d)"), m => m.captures.at(0) + "." + m.captures.at(1))
-        .replace(regex("\|([^|]*)\|"), m => "calc.abs(" + m.captures.at(0) + ")")
-        // math-to-str klebt Variable und Funktion zusammen: „xcalc.sin(x)“
-        .replace(regex("\b([a-zA-Z])(calc\.)"), m => m.captures.at(0) + "*" + m.captures.at(1))
-      // Implizites Mal: einzelne Variable oder `)` vor Variable, `(` oder `calc.`
-      // (zweimal, damit auch überlappende Fälle wie „x x x“ erfasst werden)
-      for _ in range(2) {
-        s = s.replace(
-          regex("(\b[a-zA-Z]\b|\))\s*(calc\.|\(|\b[a-zA-Z]\b)"),
-          m => m.captures.at(0) + "*" + m.captures.at(1),
-        )
-      }
-      let var = get-variable(s)
-      x => eval("let " + var + " = " + repr(float(x)) + "; " + s)
-    } else {
-      term
-    }
-  }
-
-  // Hilfsfunktion: Teilt eine Domain an Polstellen (Vorzeichenwechsel mit
-  // großem Sprung), damit keine senkrechten Verbindungslinien entstehen.
-  let polstellen-segmente(f, domain, bereich, n: 400) = {
-    let (a0, b0) = domain
-    let schritt = (b0 - a0) / n
-    // Leicht versetzt abtasten, damit z. B. x = 0 bei 1/x nicht exakt
-    // getroffen wird (Division durch null)
-    let xs = range(n + 1).map(i => calc.min(a0 + (i + 1e-6) * schritt, b0))
-    let ys = xs.map(f)
-    let segmente = ()
-    let start = a0
-    for i in range(n) {
-      let (ya, yb) = (ys.at(i), ys.at(i + 1))
-      if ya * yb < 0 and calc.abs(yb - ya) > 2 * bereich {
-        // Polstelle eingrenzen
-        let (a, b, fa) = (xs.at(i), xs.at(i + 1), ya)
-        for _ in range(40) {
-          let m = (a + b) / 2
-          let fm = f(m)
-          if fm * fa > 0 { a = m; fa = fm } else { b = m }
-        }
-        if a > start { segmente.push((start, a)) }
-        start = b
-      }
-    }
-    if b0 > start { segmente.push((start, b0)) }
-    segmente
-  }
-
-  // Hilfsfunktion: Finde Schnittpunkt zweier Funktionen mit Bisection-Methode
-  // Gibt none zurück wenn kein Schnittpunkt gefunden wurde
-  let find-intersection(f, g, x-min, x-max, tolerance: 0.0001, max-iterations: 50) = {
-    let diff(x) = f(x) - g(x)
-    let a = x-min
-    let b = x-max
-
-    let fa = diff(a)
-    let fb = diff(b)
-
-    // Prüfe ob Vorzeichenwechsel existiert
-    if fa * fb > 0 {
-      return none // Kein Schnittpunkt in diesem Intervall
-    }
-
-    // Spezialfall: Einer der Randpunkte ist bereits der Schnittpunkt
-    if calc.abs(fa) < tolerance {
-      return a
-    }
-    if calc.abs(fb) < tolerance {
-      return b
-    }
-
-    // Bisection-Algorithmus
-    let iteration = 0
-    while calc.abs(b - a) > tolerance and iteration < max-iterations {
-      let mid = (a + b) / 2
-      let fmid = diff(mid)
-
-      if calc.abs(fmid) < tolerance {
-        return mid
-      }
-
-      if fmid * fa < 0 {
-        b = mid
-        fb = fmid
-      } else {
-        a = mid
-        fa = fmid
-      }
-
-      iteration += 1
-    }
-
-    return (a + b) / 2
-  }
-
-  // Hilfsfunktion: Finde alle Schnittpunkte durch Sampling
-  let find-all-intersections(f, g, x-min, x-max, samples: 100) = {
-    let intersections = ()
-    let step = (x-max - x-min) / samples
-
-    for i in range(samples) {
-      let x1 = x-min + i * step
-      let x2 = x1 + step
-
-      // Versuche Schnittpunkt in diesem Segment zu finden
-      let intersection = find-intersection(f, g, x1, x2, tolerance: 0.0001)
-
-      if intersection != none {
-        // Verhindere Duplikate (z.B. an Segment-Grenzen)
-        let is-duplicate = intersections.any(x => calc.abs(x - intersection) < 0.001)
-        if not is-duplicate {
-          intersections.push(intersection)
-        }
-      }
-    }
-
-    return intersections
-  }
+  import "funktionen.typ": to-function, defined-segments, sample-segment, find-intersections
+  let to-func(term) = if type(term) in (function, content) { to-function(term) } else { term }
 
   // Verarbeite die Plots in ein einheitliches Format
   let processed-plots = ()
@@ -380,7 +255,9 @@
 
       // Automatische Domain-Berechnung wenn gewünscht
       if auto-domain and lower != none and upper != none {
-        let intersections = find-all-intersections(lower, upper, x.at(0), x.at(1), samples: samples)
+        let hits = find-intersections(lower, upper, x.at(0), x.at(1), count: samples)
+        // Eine einzelne Berührstelle begrenzt keine Fläche
+        let intersections = if hits.len() == 1 and hits.first().touching { () } else { hits.map(hit => hit.x) }
 
         if intersections.len() >= 2 {
           // Nutze die äußersten Schnittpunkte (kleinster und größter x-Wert)
@@ -592,15 +469,22 @@
 
       import "@preview/fancy-units:0.1.1": unit
 
+      // Name und Einheit samt Präfix: „I in mA“, bei Zehnerpotenzen „f in 10^14 Hz“
+      let einheiten-titel(ds) = {
+        let prefix = ds.at("prefix", default: "1")
+        let potenz = if ist-potenz-praefix(prefix) { $10^#prefix.slice(1)$ + sym.space.thin }
+        [#ds.name in #potenz#unit(per-mode: "fraction")[#einheit-mit-praefix(prefix, ds.einheit)]]
+      }
+
       // Erstelle Labels nur wenn Einheiten vorhanden sind
       if first-x-einheit != none and first-x-einheit != "" {
-        auto-x-label = [#first-x-ds.name in #unit(per-mode: "fraction")[#first-x-einheit]]
+        auto-x-label = einheiten-titel(first-x-ds)
       } else {
         auto-x-label = first-x-ds.name
       }
 
       if first-y-einheit != none and first-y-einheit != "" {
-        auto-y-label = [#first-y-ds.name in #unit(per-mode: "fraction")[#first-y-einheit]]
+        auto-y-label = einheiten-titel(first-y-ds)
       } else {
         auto-y-label = first-y-ds.name
       }
@@ -631,23 +515,16 @@
           }
         }
 
-        // Ermittele Multiplikator aus der Einheit (z.B. mA → 1e-3)
-        // umrechnungseinheit gibt (faktor, neue_einheit) zurück
-        let (x-mult, _) = umrechnungseinheit(1, x-ds.einheit)
-        let (y-mult, _) = umrechnungseinheit(1, y-ds.einheit)
-
-        // Berücksichtige auch den prefix-Parameter falls vorhanden
-        if "prefix" in x-ds and x-ds.prefix != "1" {
-          let (prefix-mult, _) = umrechnungseinheit(1, x-ds.prefix)
-          x-mult = x-mult / prefix-mult
+        // Die Zahlen bleiben in der Einheit des ersten Datensatzes, dessen Präfix im
+        // Achsentitel steht; andere Präfixe werden umgerechnet
+        let mult(ds, first-ds) = {
+          let (own, first) = (ds, first-ds).map(d => praefix-faktor(d.at("prefix", default: "1"), d.einheit))
+          if own == first { 1 } else { own / first }
         }
-        if "prefix" in y-ds and y-ds.prefix != "1" {
-          let (prefix-mult, _) = umrechnungseinheit(1, y-ds.prefix)
-          y-mult = y-mult / prefix-mult
-        }
+        let x-mult = mult(x-ds, first-x-ds)
+        let y-mult = mult(y-ds, first-y-ds)
 
         // Erstelle Punkte aus x- und y-Werten
-        // Werte werden mit dem Multiplikator multipliziert um in Basiseinheiten zu kommen
         let min-len = calc.min(x-ds.werte.len(), y-ds.werte.len())
         for j in range(min-len) {
           let x-val = x-ds.werte.at(j)
@@ -714,6 +591,11 @@
       auto-y-tick-step = auto
     }
   }
+
+  // Ab 100 Teilstrichen bricht cetz-plot ab; ohne eigene Schrittweite wählt es dann selbst
+  let zu-viele(bereich) = type(bereich) == array and calc.abs(bereich.at(1) - bereich.at(0)) >= 100
+  if step == 1 and x-step == none and zu-viele(x) { auto-x-tick-step = auto }
+  if step == 1 and y-step == none and zu-viele(y) { auto-y-tick-step = auto }
 
   // Bestimme die effektive size (int/float für beide Achsen oder Array)
   let (size-x, size-y) = if size == none {
@@ -819,13 +701,17 @@
         // Füge alle Fill-Betweens hinzu
         if processed-fills.len() > 0 {
           for f in processed-fills {
-            plot.add-fill-between(
-              domain: f.domain,
-              samples: samples,
-              style: (fill: f.clr, stroke: none),
-              f.lower,
-              f.upper,
-            )
+            // Nur dort füllen, wo beide Terme definiert sind
+            let both(x) = if (f.lower)(x) == none or (f.upper)(x) == none { none } else { 0 }
+            for seg in defined-segments(both, f.domain, calc.inf) {
+              for part in sample-segment(both, seg, samples) {
+                plot.add-fill-between(
+                  style: (fill: f.clr, stroke: none),
+                  part.map(((x, _)) => (x, (f.lower)(x))),
+                  part.map(((x, _)) => (x, (f.upper)(x))),
+                )
+              }
+            }
           }
         }
         if annotations != {} {
@@ -837,16 +723,11 @@
         if processed-plots.len() > 0 {
           for p in processed-plots {
             let dom = if p.domain != none { p.domain } else if x == auto { (-5, 5) } else { (x.at(0), x.at(1)) }
-            let segmente = if y == auto { (dom,) } else {
-              polstellen-segmente(p.term, dom, calc.abs(y.at(1) - y.at(0)))
-            }
+            let segmente = defined-segments(p.term, dom, if y == auto { calc.inf } else { calc.abs(y.at(1) - y.at(0)) })
             for seg in segmente {
-              plot.add(
-                style: (stroke: p.stroke),
-                samples: samples,
-                domain: seg,
-                p.term,
-              )
+              for part in sample-segment(p.term, seg, samples) {
+                plot.add(style: (stroke: p.stroke), part)
+              }
             }
             if p.label != none and type(p.label) == dictionary {
               // Label-Dictionary mit Keys: x, content, fill, position, size, color
@@ -855,6 +736,7 @@
 
               let x-pos = p.label.x
               let y-pos = (p.term)(x-pos)
+              assert(y-pos != none, message: "graphen: Beschriftung bei x = " + str(x-pos) + " – dort ist die Funktion nicht definiert")
               // Label nicht außerhalb des y-Bereichs setzen (sonst wächst die Grafik)
               if y != auto { y-pos = calc.clamp(y-pos, calc.min(..y), calc.max(..y)) }
               let label-content = p.label.content
@@ -1018,6 +900,7 @@
 // Steckbriefaufgaben: Bestimme Polynomfunktion aus gegebenen Bedingungen
 #let steckbrief(..bedingungen, notation: "dec", precision: 1e-10) = {
   import "@preview/zero:0.5.0": num as znum
+  import "runden.typ": round-half-up, split-scientific, rounds-to-one
 
   // Rationale Arithmetik für exakte Bruchrechnung
   let rat-gcd(a, b) = {
@@ -1036,17 +919,29 @@
     let abs-d = calc.abs(d)
     let g = rat-gcd(abs-n, abs-d)
     let sign = if (n < 0) != (d < 0) { -1 } else { 1 }
-    (sign * int(abs-n / g), int(abs-d / g))
+    (sign * calc.quo(abs-n, g), calc.quo(abs-d, g))
   }
-  let rat-add(a, b) = rat-simp(a.at(0) * b.at(1) + b.at(0) * a.at(1), a.at(1) * b.at(1))
-  let rat-sub(a, b) = rat-simp(a.at(0) * b.at(1) - b.at(0) * a.at(1), a.at(1) * b.at(1))
-  let rat-mul(a, b) = rat-simp(a.at(0) * b.at(0), a.at(1) * b.at(1))
-  let rat-div(a, b) = rat-simp(a.at(0) * b.at(1), a.at(1) * b.at(0))
+  // Typst rechnet nur bis 2^63 genau
+  let produkt(a, b) = {
+    assert(calc.abs(float(a) * float(b)) <= 4e18, message: "steckbrief: die Brüche werden für die exakte Rechnung zu groß – `notation: \"dec\"` benutzen")
+    a * b
+  }
+  let rat-mul(a, b) = {
+    // Vorher über Kreuz kürzen, damit die Zahlen klein bleiben
+    let (p, q) = (rat-simp(a.at(0), b.at(1)), rat-simp(b.at(0), a.at(1)))
+    rat-simp(produkt(p.at(0), q.at(0)), produkt(p.at(1), q.at(1)))
+  }
+  let rat-div(a, b) = rat-mul(a, if b.at(0) < 0 { (-b.at(1), -b.at(0)) } else { (b.at(1), b.at(0)) })
+  let rat-sub(a, b) = {
+    let teiler = rat-gcd(a.at(1), b.at(1))
+    let (p, q) = (calc.quo(a.at(1), teiler), calc.quo(b.at(1), teiler))
+    rat-simp(produkt(a.at(0), q) - produkt(b.at(0), p), produkt(a.at(1), q))
+  }
   let rat-is-zero(a) = a.at(0) == 0
   let rat-is-neg(a) = a.at(0) < 0
   let rat-abs(a) = (calc.abs(a.at(0)), a.at(1))
   let rat-is-one(a) = a.at(0) == 1 and a.at(1) == 1
-  let rat-abs-gt(a, b) = calc.abs(a.at(0)) * b.at(1) > calc.abs(b.at(0)) * a.at(1)
+  let rat-abs-gt(a, b) = calc.abs(a.at(0)) / a.at(1) > calc.abs(b.at(0)) / b.at(1)
 
   // String zu rationalem Bruch (exakt)
   let str-to-rat(s) = {
@@ -1060,8 +955,8 @@
       let parts = abs-s.split(".")
       let dec-len = parts.at(1).len()
       let pow = int(calc.pow(10, dec-len))
-      let int-part = int(parts.at(0))
-      let frac-part = int(parts.at(1))
+      let int-part = int("0" + parts.at(0))
+      let frac-part = int("0" + parts.at(1))
       let num = int-part * pow + frac-part
       rat-simp(if is-neg { -num } else { num }, pow)
     } else {
@@ -1083,20 +978,20 @@
   }
 
   // Hilfsfunktion: Formatiere Zahl für Ausgabe
-  let format-number(value, digits: 2) = {
+  // `exakt: true` behält bei endlichen Dezimalzahlen alle Stellen (gegebene Zahlen)
+  let nachkommastellen(value) = {
+    let text = str(calc.round(float(value), digits: 12))
+    let stellen = if "." in text { text.split(".").last().len() } else { 0 }
+    if stellen > 9 { 0 } else { stellen }
+  }
+  let format-number(value, digits: 2, exakt: false) = {
     if notation == "frac" {
       let rat = float-to-rat(value)
       format-number-rat(rat)
     } else if notation == "sci" {
-      let exp = if value == 0 { 0 } else { calc.floor(calc.log(calc.abs(value), base: 10)) }
-      let mantissa = value / calc.pow(10, exp)
-
-      let clean-mantissa = if calc.round(mantissa, digits: 10) == calc.round(mantissa) {
-        int(calc.round(mantissa))
-      } else {
-        mantissa
-      }
-      let mantissa_formatted = znum(str(clean-mantissa), decimal-separator: ",", digits: digits)
+      if exakt { digits = calc.max(digits, nachkommastellen(split-scientific(value, 12).mantissa)) }
+      let (mantissa, exponent: exp) = split-scientific(value, digits)
+      let mantissa_formatted = znum(str(mantissa), decimal-separator: ",", digits: digits)
 
       if exp == 0 {
         mantissa_formatted
@@ -1109,7 +1004,8 @@
       if calc.round(value, digits: 10) == calc.round(value) {
         str(int(calc.round(value)))
       } else {
-        znum(value, decimal-separator: ",", digits: digits)
+        if exakt { digits = calc.max(digits, nachkommastellen(value)) }
+        znum(str(round-half-up(value, digits)), decimal-separator: ",", digits: digits)
       }
     }
   }
@@ -1184,11 +1080,14 @@
   // Für f(x) = a·x^n + b·x^(n-1) + ... + d
   // Koeffizienten in umgekehrter Reihenfolge: [d, c, b, a] für f(x) = ax³ + bx² + cx + d
 
+  // Gerechnet wird mit t = x / skala: So bleiben die Potenzen in der Nähe von 1
+  let groesste = calc.max(0, ..parsed.map(bedingung => calc.abs(bedingung.x)))
+  let skala = if groesste == 0 { 1.0 } else { calc.pow(2.0, int(calc.round(calc.log(groesste, base: 2)))) }
   let matrix = ()
 
   for bedingung in parsed {
     let row = ()
-    let x = bedingung.x
+    let x = bedingung.x / skala
     let abl = bedingung.ableitung
 
     // Erstelle Zeile für diese Bedingung
@@ -1223,7 +1122,7 @@
     }
 
     // Füge y-Wert als letzte Spalte hinzu
-    row.push(bedingung.y)
+    row.push(bedingung.y * calc.pow(skala, bedingung.ableitung))
     matrix.push(row)
   }
 
@@ -1273,7 +1172,7 @@
   }
 
   // Extrahiere Lösung (letzte Spalte)
-  let koeffizienten = matrix.map(row => row.last())
+  let koeffizienten = matrix.enumerate().map(((i, row)) => row.last() / calc.pow(skala, i))
 
   // Rationale Gauß-Elimination für exakte Bruchkoeffizienten
   let koeff-rat = if notation == "frac" {
@@ -1340,6 +1239,9 @@
   let gleichungssystem = ()
   let gleichungssystem-rows = ()
   let gleichungssystem-max-cells = 0
+  // Mit Brüchen stehen auch die gegebenen Zahlen exakt da
+  let parsed-exakt = if notation == "frac" { bedingungen-array.map(parse-bedingung-rat) } else { () }
+  let gegeben(idx, name) = if notation == "frac" { format-number-rat(parsed-exakt.at(idx).at(name)) } else { format-number(parsed.at(idx).at(name), exakt: true) }
   for (idx, bedingung) in parsed.enumerate() {
     let x = bedingung.x
     let abl = bedingung.ableitung
@@ -1373,10 +1275,14 @@
         // Formatiere Term
         let var-name = ("a", "b", "c", "d", "e", "f", "g", "h").at(grad - i)
         let abs-x-wert = calc.abs(x-wert)
-        let term-content = if calc.abs(abs-x-wert - 1) < 0.01 {
+        let term-content = if abs-x-wert == 1 {
           $#var-name$
+        } else if notation == "frac" and exponent > 0 {
+          let potenz = range(exponent).fold((1, 1), (wert, _) => rat-mul(wert, parsed-exakt.at(idx).x))
+          let faktor = format-number-rat(rat-abs(rat-mul((koeff-faktor, 1), potenz)))
+          $#faktor#var-name$
         } else {
-          let x-str = format-number(abs-x-wert)
+          let x-str = format-number(abs-x-wert, exakt: true)
           $#x-str#var-name$
         }
 
@@ -1399,7 +1305,7 @@
       }
     }
 
-    let y-str = format-number(bedingung.y)
+    let y-str = gegeben(idx, "y")
     if row-cells.len() > gleichungssystem-max-cells {
       gleichungssystem-max-cells = row-cells.len()
     }
@@ -1427,13 +1333,13 @@
 
   // Erstelle Bedingungen als eigenes Gleichungssystem
   let bedingungen-system-rows = ()
-  for bedingung in parsed {
+  for (idx, bedingung) in parsed.enumerate() {
     let primes = if bedingung.ableitung == 0 {
       []
     } else {
       math.primes(bedingung.ableitung)
     }
-    bedingungen-system-rows.push(($f^#primes (#format-number(bedingung.x))$, $ = $, $#format-number(bedingung.y)$))
+    bedingungen-system-rows.push(($f^#primes (#gegeben(idx, "x"))$, $ = $, $#gegeben(idx, "y")$))
   }
 
   let bedingungen-display = bedingungen-array.map(bedingung-str => eval("$" + bedingung-str + "$"))
@@ -1470,7 +1376,7 @@
       let k = koeff.at(i)
       if calc.abs(k) >= precision {
         let abs-k = calc.abs(k)
-        let k-ist-eins = calc.abs(abs-k - 1) < 0.01
+        let k-ist-eins = rounds-to-one(abs-k, digits)
 
         let term = if i == 0 {
           // Konstanter Term
