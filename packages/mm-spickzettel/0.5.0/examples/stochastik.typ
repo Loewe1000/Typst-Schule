@@ -117,7 +117,7 @@
     ],
     table(
       columns: 4 * (1.25cm,),
-      rows: 4 * (6.5mm,),
+      rows: 4 * (7.5mm,),
       fill: (x, y) => if x in (1, 2) and y in (1, 2) { rgb("#EF7F72").lighten(60%) } else { white },
       stroke: 0.5pt,
       align: center + horizon,
@@ -135,7 +135,7 @@
   #grid(
     columns: (auto, 1fr),
     column-gutter: 3mm,
-    canvas(length: 11mm, {
+    canvas(length: 12.5mm, {
       import draw: *
       let node(pos, body, name) = {
         circle(pos, radius: 0.28, fill: white, stroke: 0.5pt, name: name)
@@ -160,7 +160,9 @@
     }),
     [
       Ein Zufallsexperiment hat mehrere *Ergebnisse*. Die Menge aller Ergebnisse nennt man *Ergebnismenge* $Omega$, Teilmengen davon *Ereignisse* (z. B. $E$: „mag Pizza“).
+
       #def[Pfadregel][Die Wahrscheinlichkeit eines Ergebnisses ist das Produkt der Wahrscheinlichkeiten längs des Pfades. #example[$P(#pizza inter #mathe) = 30","5% dot 88","5% = 27","0%$]]
+
       #def[Summenregel][Die Wahrscheinlichkeit eines Ereignisses ist die Summe der zugehörigen Pfadwahrscheinlichkeiten.]
     ],
   )
@@ -168,7 +170,7 @@
 
 #let bedingt = cell[
   #blank(block: true)[
-    Die Wahrscheinlichkeiten der zweiten Stufe werden in Abhängigkeit von der ersten Stufe angegeben, z. B. $P_#pizza (#mathe) = 88","5%$ oder $P(#mathe | #pizza) = 88","5%$.
+    Die Wahrscheinlichkeiten der zweiten Stufe werden in Abhängigkeit von der ersten Stufe angegeben, z. B. $P_"Pi" (#mathe) = 88","5%$ oder $P(#mathe | #pizza) = 88","5%$.
     Man nennt sie *bedingte Wahrscheinlichkeit*.
     Verändert eine Bedingung die Wahrscheinlichkeit nicht, so spricht man von *stochastischer Unabhängigkeit*, und es gilt $P_E (F) = P(F)$.
     Da hier $88","5% eq.not 30","0%$ gilt, sind die Ereignisse stochastisch abhängig.
@@ -219,7 +221,7 @@
     Kennt man die Erfolgswahrscheinlichkeit $p$ einer $n$-stufigen Bernoulli-Kette, kann man Prognosen abgeben:
     - #def[Punktschätzung][$mu = n dot p$]
     - #def[Prognoseintervall (absolute Häufigkeit)][mit Sicherheit $beta$: $I_beta = [mu - z dot sigma; med mu + z dot sigma]$]
-    - #def[Prognoseintervall (relative Häufigkeit)][mit Sicherheit $beta$: $I_beta = [p - z dot sqrt(p(1-p))/sqrt(n); med p + z dot sqrt(p(1-p))/sqrt(n)]$]
+    - #def[Prognoseintervall (relative Häufigkeit)][mit Sicherheit $beta$:\ $I_beta = [p - z dot sqrt(p(1-p))/sqrt(n); med p + z dot sqrt(p(1-p))/sqrt(n)]$]
     Man nennt $p$ mit $k$ bzw. $h$ #hl(blue)[verträglich], wenn $k$ bzw. $h$ im Prognoseintervall liegt. Für eine gute Näherung muss $sigma > 3$ sein.
   ]
 ]
@@ -348,18 +350,18 @@
 
 #below(ratios: if classic { (12.2fr, 5.7fr) } else { (12.4fr, 5.5fr) })[
   #beside(ratios: if classic { (8fr, 4fr) } else { (7.8fr, 4.2fr) })[
-    #below(ratios: (5.2fr, 7fr))[
+    #below(ratios: (1fr, 1.12fr))[
       #topic(title: "Zufallsgrößen")[
         #cell-columns(ratios: (1.5fr, 2fr))[
           #cell-rows(ratios: (auto, 1fr), zufallsgroesse, verteilung)
         ][
-          #cell-rows(ratios: (auto, 1fr), erwartungswert, varianz)
+          #cell-rows(ratios: (1fr, 1fr), erwartungswert, varianz)
         ]
       ]
     ][
       #topic(title: "Baumdiagramme und Vierfeldertafeln")[
-        #cell-rows(ratios: (auto, 1fr),
-          cell-columns(height: auto, ratios: (1fr, 1.25fr), vierfeldertafel, baumdiagramm),
+        #cell-rows(ratios: (1fr, auto),
+          cell-columns(ratios: (1fr, 1.25fr), vierfeldertafel, baumdiagramm),
           bedingt,
         )
       ]
@@ -377,9 +379,9 @@
   #beside(ratios: (1fr, 1.14fr))[
     #topic(title: "Binomialverteilung")[
       #cell-columns(ratios: (1fr, 1.4fr))[
-        #cell-rows(ratios: (auto, 1fr), binomialkoeffizient, kumuliert)
+        #cell-rows(ratios: (1fr, 1.5fr), binomialkoeffizient, kumuliert)
       ][
-        #cell-rows(ratios: (auto, 1fr), bernoulli, binomialverteilung)
+        #cell-rows(ratios: (1.1fr, 1fr), bernoulli, binomialverteilung)
       ]
     ]
   ][

@@ -5,7 +5,7 @@
 #import "internal.typ": visible-state, answers-state, accent-state, theme-state, fill-state, spread-state, overflow-state, seam-state, topic-counter, section-counter, check-theme-keys, apply-theme-overrides, merge, check-nonnegative, with-defaults, current-accent, current-theme, scoped
 #import "themes.typ": themes
 #import "mono.typ": gray-theme, keep-gray, monochrome-rules, shade, to-gray-if
-#import "parts.typ": cell-inset, is-bare, is-plain, is-prose, is-tall, mark, overflow-check, parts, rebuild, stretches
+#import "parts.typ": cell-inset, fill-rest, is-bare, is-plain, is-prose, is-tall, mark, overflow-check, parts, rebuild, stretches
 #import "hand.typ": grid-paper
 #import "pieces.typ": on-color, line-color-of, divider-color-of, divider-width, sheet-title, has-free-dividers, free-divider, seam-line, end-seam, topic-title, topic-frame, cell-header
 #import "cards.typ"
@@ -857,7 +857,7 @@
         let at(gap) = {
           set par(spacing: gap)
           set std.block(spacing: gap)
-          body
+          fill-rest(body, gap)
         }
         // Der Block füllt die Höhe, damit `fr`-Zeilen im Inhalt wie sonst den Rest bekommen
         let put(gap) = std.block(width: 100%, height: size.height, above: 0pt, below: 0pt, std.align(align + valign, at(gap)))
@@ -878,7 +878,7 @@
         }
       })
     } else {
-      body
+      fill-rest(body, par.spacing)
     }
 
     // Überschrift und Inhalt übereinander. Nur in einer Zeile mit bestimmter Höhe

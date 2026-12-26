@@ -8,9 +8,11 @@ Aus **einem** Quelltext entstehen drei Fassungen: das volle Blatt für die Lehrk
 
 ![Advanced Organizer Analytische Geometrie auf A3 quer: drei Bereiche, Grundlagen, Geraden und Ebenen, Geometrische Anwendungen, mit Text, Formeln und farbigen Grafiken](assets/beispiel-analytische-geometrie.png)
 
-Der Quelltext dieses Blatts liegt im Repository unter `examples/analytische-geometrie.typ`, ebenso ein Blatt zur Stochastik (`examples/stochastik.typ`) mit vereinfachten Diagrammen.
+Der Quelltext dieses Blatts liegt im Repository unter `examples/analytische-geometrie.typ`, ebenso ein Blatt zur Stochastik (`examples/stochastik.typ`) mit vereinfachten Diagrammen und eines zur Mechanik auf A4 (`examples/mechanik.typ`).
 
 ![Advanced Organizer Stochastik auf A3 quer: Zufallsgrößen, Baumdiagramme und Vierfeldertafeln, Sigmaregeln, Konfidenzintervalle, Binomial- und Normalverteilung](assets/beispiel-stochastik.png)
+
+![Advanced Organizer Mechanik auf A4 quer: Kinematik, Kräfte, Energie und Impuls mit Diagrammen, schiefer Ebene und Kreisbewegung](assets/beispiel-mechanik.png)
 
 ## Schnellstart
 

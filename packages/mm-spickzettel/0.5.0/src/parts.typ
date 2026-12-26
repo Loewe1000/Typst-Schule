@@ -92,6 +92,39 @@
   }
 }).join()
 
+// Ein Raster mit `1fr`-Zeilen rechnet in Typst mit der Höhe des ganzen Platzes,
+// auch wenn Text darüber oder darunter steht, und ragt dann unten heraus. Hier
+// bekommt es genau den Rest: `gap` ist der Abstand zu dem, was daneben steht.
+#let fill-rest(body, gap) = {
+  // Inhalt flach als Liste, `set`- und `show`-Regeln bleiben an jedem Teil
+  let flat(it) = if type(it) != content { (it,) } else if it.func() == sequence {
+    it.children.map(flat).flatten()
+  } else if it.func() == styled {
+    let inner = flat(it.child)
+    if inner.any(part => type(part) == dictionary) {
+      inner.map(part => if type(part) == dictionary { (fills: styled(part.fills, it.styles)) } else { styled(part, it.styles) })
+    } else { (it,) }
+  } else if it.func() in (grid, table) and type(it.at("rows", default: ())) == array and it.at("rows", default: ()).any(row => type(row) == fraction) {
+    ((fills: it),)
+  } else { (it,) }
+  let blank(it) = type(it) == content and (it.func() in (space, parbreak) or (it.func() == styled and blank(it.child)))
+  let found = flat(body)
+  let at = found.position(part => type(part) == dictionary)
+  // Mehrere solche Raster hintereinander teilt Typst wie bisher auf
+  if at == none or found.filter(part => type(part) == dictionary).len() > 1 { return body }
+  let (before, after) = (found.slice(0, at), found.slice(at + 1))
+  let (above, below) = (before, after).map(side => side.any(part => not blank(part)))
+  if not above and not below { return body }
+  grid(
+    columns: (1fr,),
+    rows: (if above { (auto,) }, (1fr,), if below { (auto,) }).filter(it => it != none).join(),
+    row-gutter: gap,
+    ..if above { (before.join(),) },
+    found.at(at).fills,
+    ..if below { (after.join(),) },
+  )
+}
+
 // Steht in einem Inhalt loser Text (oder eine Formel, eine Liste)? Er bekommt den
 // Innenabstand einer Zelle; Flächen, Bilder und Raster reichen bis an den Rand.
 #let is-prose(body) = type(body) != content or {

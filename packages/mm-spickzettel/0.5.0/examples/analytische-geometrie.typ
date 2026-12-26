@@ -295,7 +295,7 @@
     align: center + horizon,
   )[
     #canvas(
-      length: 1cm,
+      length: 1.2cm,
       {
         import draw: *
         line((0, 0), (2, 1), stroke: blue, name: "g")
@@ -304,7 +304,7 @@
     )
   ][
     #canvas(
-      length: 1cm,
+      length: 1.2cm,
       {
         import draw: *
         line((0, 0), (2, 1), stroke: blue, name: "g")
@@ -315,7 +315,7 @@
     )
   ][
     #canvas(
-      length: 1cm,
+      length: 1.2cm,
       {
         import draw: *
 
@@ -330,7 +330,7 @@
     )
   ][
     #canvas(
-      length: 1cm,
+      length: 1.2cm,
       {
         import draw: *
 
@@ -346,13 +346,14 @@
   ]
 ]
 
-#let lagebeziehung-gerade-ebene-content = cell(title: "Lagebeziehung von Gerade und Ebene")[
+// `spread: false`: der Inhalt hat ein Raster mit `1fr`-Zeilen und füllt die Zelle selbst
+#let lagebeziehung-gerade-ebene-content = cell(title: "Lagebeziehung von Gerade und Ebene", spread: false)[
   #blank(block: true)[Gegeben sind die Gerade $g#h(0em): arrow(x_g) = arrow(a) + r dot arrow(v)$ und die Ebene $E#h(0em): arrow(x_E) = arrow(p) + s dot arrow(u) + t dot arrow(w)$ mit Normalenvektor $arrow(n)$.]
   #set par(leading: 0.75em)
-  #grid(rows: 3 * (auto,), row-gutter: 3mm, inset: 0mm, column-gutter: 1em, columns: (auto, auto, 1fr), align: (right, left, left))[
+  #grid(rows: 3 * (1fr,), inset: 0mm, column-gutter: 1em, columns: (auto, auto, 1fr), align: horizon)[
     #rotate(90deg, reflow: true)[$g parallel E$]
   ][
-    #canvas(length: 1cm, {
+    #canvas(length: 1.15cm, {
       import draw: *
       line((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1), close: true, stroke: black + 0.5pt, fill: rgb("#FCD34D").lighten(70%).transparentize(30%), name: "E")
       line((0, 0.3, 0), (1, 0.3, 0), stroke: blue, name: "g")
@@ -368,7 +369,7 @@
   ][
     #rotate(90deg, reflow: true)[$g "in" E$]
   ][
-    #canvas(length: 1cm, {
+    #canvas(length: 1.15cm, {
       import draw: *
       line((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1), close: true, stroke: black + 0.5pt, fill: rgb("#FCD34D").lighten(70%).transparentize(30%), name: "E")
       line((0, 0, 0.8), (1, 0, 0.3), stroke: blue, name: "g")
@@ -384,7 +385,7 @@
   ][
     #rotate(90deg, reflow: true)[$g inter E$]
   ][
-    #canvas(length: 1cm, {
+    #canvas(length: 1.15cm, {
       import draw: *
       line((0.5, 0, 0.5), (rel: (0.5, -0.3, 0.5)), stroke: (paint: blue, thickness: 1pt, dash: "dashed"), name: "g")
       line((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1), close: true, stroke: black + 0.5pt, fill: rgb("#FCD34D").lighten(70%).transparentize(30%), name: "E")
@@ -403,14 +404,13 @@
   ]
 ]
 
-// `spread: false`: der Inhalt hat ein Raster mit `1fr`-Zeilen und füllt die Zelle selbst
 #let lagebeziehung-ebenen-content = cell(title: "Lagebeziehung von Ebenen", spread: false)[
   #blank(block: true)[Gegeben sind die Ebenen $E$ und $F$ mit Normalenvektoren $arrow(n_E)$ und $arrow(n_F)$.]
   #set par(leading: 0.75em)
-  #grid(rows: 3 * (1fr,), inset: 0mm, column-gutter: 1em, columns: (auto, auto, 1fr), align: (right, left, left))[
+  #grid(rows: 3 * (1fr,), inset: 0mm, column-gutter: 1em, columns: (auto, auto, 1fr), align: horizon)[
     #rotate(90deg, reflow: true)[$E parallel F$]
   ][
-    #canvas(length: 1cm, {
+    #canvas(length: 1.15cm, {
       import draw: *
       line((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1), close: true, stroke: black + 0.5pt, fill: rgb("#FCD34D").lighten(70%).transparentize(30%), name: "E")
       line((0, 0.3, 0), (1, 0.3, 0), (1, 0.3, 1), (0, 0.3, 1), close: true, stroke: black + 0.5pt, fill: rgb("#3B82F6").lighten(70%).transparentize(30%), name: "F")
@@ -425,7 +425,7 @@
   ][
     #rotate(90deg, reflow: true)[$E eq F$]
   ][
-    #canvas(length: 1cm, {
+    #canvas(length: 1.15cm, {
       import draw: *
       line((0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1), close: true, stroke: black + 0.5pt, fill: rgb("#FCD34D").lighten(70%).transparentize(30%), name: "E")
 
@@ -438,7 +438,7 @@
   ][
     #rotate(90deg, reflow: true)[$E inter F$]
   ][
-    #canvas(length: 1cm, {
+    #canvas(length: 1.15cm, {
       import draw: *
       // Ebene F Teil unterhalb von E (rechts) - wird von E überdeckt, daher zuerst
       line((0.75, 0, 0), (1, -0.1, 0), (1, -0.1, 1), (0.75, 0, 1), close: true, stroke: black + 0.5pt, fill: rgb("#3B82F6").lighten(70%).transparentize(30%), name: "F2")
@@ -1272,7 +1272,8 @@
           ..if mit-zellen { (punktprobe-content,) } else { () },
         )
       ][
-        #cell-rows(ratios: (auto, auto, 1fr),
+        // Platz nach Inhalt verteilt, damit alle drei Zellen gleich dicht wirken
+        #cell-rows(ratios: (1fr, 1.02fr, 1fr),
           lagebeziehung-geraden-content,
           lagebeziehung-gerade-ebene-content,
           lagebeziehung-ebenen-content,
