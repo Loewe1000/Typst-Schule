@@ -200,8 +200,9 @@ Ben Fischer,7,1,,4,6
 - Zeile 2 enthält die erreichbaren Punkte.
 - Jede weitere Zeile ist eine Schülerin oder ein Schüler. Eine leere Zelle
   zählt 0 Punkte, Punkte stehen mit Dezimalpunkt (`3.5`).
-- Leere Zeilen und Spalten ohne Kopf werden übersprungen, ebenso Zellen, die
-  ein Leerzeichen enthalten.
+- Leere Zeilen und Spalten ohne Kopf werden übersprungen, ebenso Summenspalten:
+  eine Spalte `A1` neben `A1 a)` und Spalten, deren erreichbare Punkte ein
+  Leerzeichen enthalten (`7.00  7/7`).
 
 #example(```typ
 #let rows = (

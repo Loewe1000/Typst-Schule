@@ -1,100 +1,8 @@
-// check.typ – gemeinsame Prüf- und Fehlermechanik der mm-Pakete (ab 0.5.0)
-//
-// Die Datei hat keine Importe und keinen State. Jede Meldung hat die Form
+// Prüf- und Fehlermechanik. Jede Meldung hat die Form
 //
 //     <paket>.<funktion>: <was falsch ist> – <Abhilfe>
 //
-// API (alle Funktionen liefern `none` oder brechen mit `panic` ab):
-//
-//   fail(package, function, message)
-//       Bricht ab mit "<package>.<function>: <message>". Einziger Ort für
-//       `panic`. Für freie Meldungen (zweiter Weg, unzulässige Kombination).
-//
-//   check-named(package, function, named-args,
-//               renamed: (:), removed: (:), allowed: (), what: "Parameter")
-//       Für den Sink `..deprecated` und für Dictionaries. `named-args` ist ein
-//       Dictionary oder ein `arguments`-Wert. Jeder Name, der nicht in
-//       `allowed` steht, bricht ab:
-//         renamed: (alt: "neu")      -> "`alt` heißt jetzt `neu`"
-//                                       (auch `lösungen`, wenn `loesungen` drinsteht)
-//         removed: (alt: "Hinweis")  -> "`alt` gibt es nicht mehr – Hinweis"
-//         sonst                      -> "unbekannter Parameter `x` – meintest du `y`?"
-//                                       oder "… – erlaubt: `a`, `b`"
-//       `allowed` nennt alle gültigen Namen der Funktion (für den Vorschlag).
-//       `what: "Schlüssel"` ändert das Wort in der Meldung (für Dictionaries).
-//
-//   check-value(package, function, name, value, allowed, renamed: (:))
-//       Auswahl (Enum). `allowed` ist ein Array aus Werten (`none`, `auto`,
-//       `"at-end"`, `true`) und Typen (`function`, `dictionary`).
-//         renamed: (sofort: "in-place")                       -> "`solutions: "sofort"` heißt jetzt `"in-place"`"
-//         renamed: (seite: (solutions: "at-end", solutions-pagebreak: "before"))
-//                                                             -> "… heißt jetzt `solutions: "at-end", solutions-pagebreak: "before"`"
-//         falsches Aus (`false`, `"none"`, `"false"`, `"keine"`, `""`)
-//                                                             -> "`solutions: false` – das Aus ist `none`"
-//         sonst -> "`points: "task"` ist kein gültiger Wert – meintest du `"tasks"`? erlaubt: …"
-//       Ein deutscher Bausteinname als Wert (`"kariert"`) bekommt sein
-//       Parameterwort (`"squares"`) als Vorschlag.
-//
-//   check-type(package, function, name, value, expected, example: none)
-//       `expected` ist ein Typ oder ein Array aus Typen, `none` und `auto`.
-//         -> "`gutter` erwartet eine Länge, bekam `2` (int) – zum Beispiel `2mm`"
-//       Ist nur `bool` erlaubt und kommt `none`, `"false"` oder `""`:
-//         -> "`print: none` – das Aus ist `false`"
-//
-//   check-not-empty(package, function, name, value, meaning)
-//       Leerer Text. `meaning` ist die deutsche Bedeutung des Fehlens.
-//         -> "`subtitle: ""` – für „kein Untertitel" `none` schreiben oder weglassen"
-//
-//   check-positional(package, function, positional-args, max: 0, min: 0, hint: none)
-//       Überzählige (oder fehlende) Positionsargumente. `positional-args` ist
-//       ein Array oder ein `arguments`-Wert.
-//         -> "2 Positionsargumente, erlaubt ist höchstens 1 – <hint>"
-//
-//   stub(package, old, new)
-//       Liefert eine Funktion für einen alten Funktionsnamen (src/removed.typ).
-//       Jeder Aufruf bricht ab: "<package>.<old>: `old` heißt jetzt `new`".
-//
-// Vollständiges Beispiel für eine Funktion mit Sink (Paket `aufgaben`):
-//
-//   #import "internal/check.typ": fail, check-named, check-value, check-type, check-positional
-//
-//   /// Setzt eine Aufgabe.
-//   ///
-//   /// - title (content, none): Titel der Aufgabe
-//   /// - method (str, none): Sozialform: `"individual"`, `"pair"`, `"group"`
-//   /// - large (bool): große Überschrift
-//   /// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
-//   /// - body (content): Aufgabentext
-//   /// -> content
-//   #let aufgabe(title: none, method: none, large: true, ..deprecated, body) = {
-//     // 1. Sink prüfen: zuerst Positionsargumente, dann Namen
-//     check-positional("aufgaben", "aufgabe", deprecated,
-//       hint: "Titel als zweites Inhaltsargument – `aufgabe(title: [...])[...]` schreiben")
-//     check-named("aufgaben", "aufgabe", deprecated,
-//       renamed: (titel: "title", sozialform: "method"),
-//       removed: (farbe: "die Farbe bestimmt das Theme (`accent`)"),
-//       allowed: ("title", "method", "large"))
-//     // 2. Typen und Werte der deklarierten Parameter prüfen
-//     check-type("aufgaben", "aufgabe", "title", title, (content, str, none))
-//     check-type("aufgaben", "aufgabe", "large", large, bool)
-//     check-value("aufgaben", "aufgabe", "method", method,
-//       (none, "individual", "pair", "group"),
-//       renamed: (EA: "individual", PA: "pair", GA: "group"))
-//     // 3. Freie Meldungen über fail
-//     if title == [] { fail("aufgaben", "aufgabe", "leerer Titel – `title` weglassen") }
-//     // … eigentlicher Rumpf …
-//     body
-//   }
-//
-//   // src/removed.typ: alter Funktionsname als abbrechender Stub
-//   #let lücke = stub("arbeitsblatt", "lücke", "luecke")
-//
-// So brechen dann ab:
-//   #aufgabe(titel: [A])[…]               aufgaben.aufgabe: `titel` heißt jetzt `title`
-//   #show: aufgabe.with(titel: [A])       dieselbe Meldung (der Sink fängt auch `.with`)
-//   #aufgabe(titl: [A])[…]                aufgaben.aufgabe: unbekannter Parameter `titl` – meintest du `title`?
-//   #aufgabe(method: "PA")[…]             aufgaben.aufgabe: `method: "PA"` heißt jetzt `"pair"`
-//   #aufgabe[Titel][Rumpf]                aufgaben.aufgabe: 1 Positionsargument, erlaubt ist keines – Titel als …
+// Alle Prüfungen liefern `none` oder brechen mit `panic` ab.
 
 // Parameterwörter der Bausteine (deutsch und englisch). Für den Vorschlag bei deutschen Werten.
 #let word-pairs = (
@@ -419,11 +327,3 @@
     fail(package, function, counted + ", erwartet mindestens " + str(min) + " – " + help)
   }
 }
-
-/// Liefert den abbrechenden Stub für einen alten Funktionsnamen.
-///
-/// - package (str): Paketname
-/// - old (str): alter Funktionsname
-/// - new (str): neuer Name oder neue Schreibweise des Aufrufs
-/// -> function
-#let stub(package, old, new) = (..args) => fail(package, old, "`" + old + "` heißt jetzt `" + new + "`")

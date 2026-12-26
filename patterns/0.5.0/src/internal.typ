@@ -69,6 +69,22 @@
   (rows: rows, given: given)
 }
 
+/// Eine Beschriftung, die breiter ist als der Platz auf der Seite, bricht um;
+/// sonst liefe sie über den Seitenrand hinaus und wäre abgeschnitten. Alles
+/// andere bleibt, wie es ist. Nur innerhalb von `layout` aufrufen.
+///
+/// - item (content, str): die Beschriftung
+/// - left (length): Beginn der Beschriftung, gemessen vom linken Rand des Felds
+/// - available (length): verfügbare Breite
+/// -> content
+#let wrap-item(item, left, available) = {
+  let room = available - left
+  if measure([#item]).width <= room { return [#item] }
+  // Die ganze Breite nutzen: Je weniger Zeilen, desto weniger verdeckt die
+  // Beschriftung ihre Nachbarn.
+  box(width: room, item)
+}
+
 /// Zeichnet ein kariertes Feld mit fester Zeilenzahl oder fester Höhe.
 ///
 /// - rows (int): Zeilenzahl
@@ -103,7 +119,7 @@
       for (index, item) in items.enumerate() {
         draw.content(
           (0.75, total-height - (index * item-rows + 1) * grid-size),
-          [#box(fill: white, inset: 4pt)[#item]],
+          [#box(fill: white, inset: 4pt, wrap-item(item, 0.75 * grid-size + 8pt, size.width))],
           anchor: "west",
         )
       }
@@ -153,7 +169,7 @@
           for (index, item) in items.enumerate() {
             draw.content(
               (0.1, (rows - 1) - index * item-rows),
-              [#item],
+              wrap-item(item, 0.1 * line-height, size.width),
               anchor: "south-west",
             )
           }

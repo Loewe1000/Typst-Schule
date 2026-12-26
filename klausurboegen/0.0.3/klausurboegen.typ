@@ -1,5 +1,63 @@
 #import "@schule/patterns:0.0.1": kariert
 
+// Zerlegt einen Spaltenkopf in Aufgabe und Teilaufgabe: "A1 c)" und "A1.3"
+// sind Teil 3 von "A1". `teil` ist die Nummer, der Text (kein einzelner
+// Buchstabe) oder `none` (keine Teilaufgabe).
+#let _spaltenkopf(name) = {
+  let buchstabe = name.match(regex("^(.*\\S)\\s+(\\S*[a-z]\\))$"))
+  if buchstabe != none {
+    let (aufgabe, teil) = buchstabe.captures
+    let stelle = if teil.len() == 2 { "abcdefghijklmnopqrstuvwxyz".position(teil.first()) }
+    return (aufgabe: aufgabe, teil: if stelle != none { stelle + 1 } else { teil })
+  }
+  let nummer = name.match(regex("^([^.]+)\\.0*([1-9]\\d*)$"))
+  if nummer != none {
+    return (aufgabe: nummer.captures.first(), teil: int(nummer.captures.last()))
+  }
+  (aufgabe: name, teil: none)
+}
+
+// Ordnet die Spalten der CSV den Aufgaben zu. Teilaufgaben stehen auch dann bei
+// ihrer Aufgabe, wenn die Spalten verstreut sind; gleichnamige Spalten werden
+// addiert; Summenspalten ("A1" neben "A1 a)", Maximalpunkte wie "7.00  7/7")
+// fallen weg. `cols`: Aufgabe → Liste ihrer Teile (leer: keine Teilaufgaben),
+// `quellen`: je Tabellenspalte die Nummern der CSV-Spalten.
+#let _spalten(kopfzeile, maximalzeile) = {
+  let namen = kopfzeile.map(zelle => _spaltenkopf(zelle.trim()))
+  let geteilt = namen.slice(calc.min(2, namen.len())).filter(name => name.teil != none).map(name => name.aufgabe)
+  let eintraege = (:)
+  for (j, name) in namen.enumerate() {
+    if j < 2 or name.aufgabe == "" { continue }
+    let teile = eintraege.at(name.aufgabe, default: ())
+    let ist-summe = (
+      name.teil == none and (name.aufgabe in geteilt or maximalzeile.at(j, default: "").trim().contains(" "))
+    )
+    if not ist-summe {
+      let bekannt = teile.position(eintrag => eintrag.teil == name.teil)
+      if bekannt == none { teile.push((teil: name.teil, quellen: (j,))) } else { teile.at(bekannt).quellen.push(j) }
+    }
+    eintraege.insert(name.aufgabe, teile)
+  }
+  let cols = (:)
+  let quellen = ()
+  for (aufgabe, teile) in eintraege {
+    if teile.len() == 0 { continue }
+    cols.insert(aufgabe, teile.map(eintrag => eintrag.teil).filter(teil => teil != none))
+    quellen += teile.map(eintrag => eintrag.quellen)
+  }
+  (cols: cols, quellen: quellen)
+}
+
+// Summe ohne Rechenrest (1,1 + 2,2 = 3,3 statt 3,3000000000000003).
+#let _summe(punkte) = calc.round(punkte.sum(), digits: 6)
+
+// Punkte einer Zeile in der Reihenfolge der Tabelle. Leere und fehlende Zellen
+// zählen 0; aus "6.00  6/7" zählt die erste Zahl.
+#let _punkte(zeile, quellen) = quellen.map(spalten => {
+  let zellen = spalten.map(j => zeile.at(j, default: "").trim()).filter(zelle => zelle != "")
+  if zellen.len() == 0 { 0 } else { _summe(zellen.map(zelle => float(zelle.split().first()))) }
+})
+
 /// Erstellt personalisierte Klausurbögen im A3-Querformat für eine ganze Klasse.
 ///
 /// Für jeden Schüler im `students`-Array wird ein eigener Klausurbogen erzeugt.
@@ -367,23 +425,19 @@
     let headerRow = ()
     let subtaskRow = ()
     let numberOfColumns = 0
-    let alphabet-i = "abcdefghijklmnopqrstuvwxyz"
 
-    let subtasks = cols.values().filter(x => x != 0).len() > 0
-    for (key, value) in cols {
+    let subtasks = cols.values().any(teile => teile.len() > 0)
+    for (key, teile) in cols {
+      let value = teile.len()
       if (value > 1) {
         headerRow.push(colspanx(value)[*#key*])
-        for subtask in range(0, value) {
-          if sek1 {
-            subtaskRow.push(alphabet-i.at(subtask) + ")")
+        for teil in teile {
+          if type(teil) == str {
+            subtaskRow.push(teil)
+          } else if sek1 or numbering == "a)" {
+            subtaskRow.push(std.numbering("a)", teil))
           } else {
-            if numbering == "a)" {
-              subtaskRow.push([#{ alphabet-i.at(subtask) })])
-            } else {
-              subtaskRow.push([#{
-                subtask + 1
-              }])
-            }
+            subtaskRow.push(str(teil))
           }
         }
       } else {
@@ -421,14 +475,14 @@
               cellx(inset: 0mm, text(size: 10pt, fill: black, str(x).replace(".", ",")))
             }),
             if result {
-              cellx(inset: 0mm, text(size: 10pt, fill: black, str(maxPoints.sum()).replace(".", ",")))
+              cellx(inset: 0mm, text(size: 10pt, fill: black, str(_summe(maxPoints)).replace(".", ",")))
             },
             text(size: 8pt, [*erreichte Punkte*]),
             ..if result {
               achievedPoints.map(x => cellx(inset: 0mm, text(size: 10pt, fill: black, str(x).replace(".", ","))))
             },
             if result {
-              cellx(inset: 0mm, text(size: 10pt, fill: black, str(achievedPoints.sum()).replace(".", ",")))
+              cellx(inset: 0mm, text(size: 10pt, fill: black, str(_summe(achievedPoints)).replace(".", ",")))
             },
           ),
         )
@@ -468,14 +522,14 @@
               cellx(inset: 0mm, text(size: 10pt, fill: black, str(x).replace(".", ",")))
             }),
             if result {
-              cellx(inset: 0mm, text(size: 10pt, fill: black, str(maxPoints.sum()).replace(".", ",")))
+              cellx(inset: 0mm, text(size: 10pt, fill: black, str(_summe(maxPoints)).replace(".", ",")))
             },
             text(size: 8pt, [*erreichte Punkte*]),
             ..if result {
               achievedPoints.map(x => cellx(inset: 0mm, text(size: 10pt, fill: black, str(x).replace(".", ","))))
             },
             if result {
-              cellx(inset: 0mm, text(size: 10pt, fill: black, str(achievedPoints.sum()).replace(".", ",")))
+              cellx(inset: 0mm, text(size: 10pt, fill: black, str(_summe(achievedPoints)).replace(".", ",")))
             },
           ),
         )
@@ -491,96 +545,21 @@
       if students.len() == 0 {
         klausurbogen(result: result, name: "", note-content: [], student-table: createTable(cols: cols, maxPoints: 1, achievedPoints: 1, result: result), grade-table: gradeBoundaries(maxPoints: 1))
       } else {
-        // Erste Zeile: Header-Analyse für Spaltenstruktur
-        if students.len() > 0 {
-          let headerRow = students.at(0)
-          let n = 2
-          while (n < headerRow.len()) {
-            let headerCell = headerRow.at(n)
-
-            // Erkenne Teilaufgaben durch verschiedene Muster
-            let isSubtask = false
-            let mainTask = ""
-
-            // Muster: "A1 a)", "A2 b)", etc. - alle Buchstaben von a) bis z)
-            if headerCell.contains(" ") and headerCell.match(regex("[a-z]\)$")) != none {
-              isSubtask = true
-              mainTask = headerCell.split(" ").at(0)
-            } // Muster: "A1.1", "A2.2", etc.
-            else if headerCell.contains(".") and headerCell.split(".").len() == 2 {
-              let parts = headerCell.split(".")
-              if parts.at(1).match(regex("^\d+$")) != none {
-                isSubtask = true
-                mainTask = parts.at(0)
-              }
-            }
-
-            if isSubtask and mainTask != "" {
-              // Ist eine Teilaufgabe
-              if mainTask not in cols {
-                cols.insert(mainTask, 1)
-              } else {
-                cols.at(mainTask) = cols.at(mainTask) + 1
-              }
-            } else {
-              // Ist eine Hauptaufgabe ohne Teilaufgaben
-              cols.insert(headerCell, 0)
-            }
-            n = n + 1
-          }
+        // Erste Zeile: Kopfzeile, zweite Zeile: Maximalpunkte
+        let maximalzeile = students.at(1, default: ())
+        let (cols, quellen) = _spalten(students.at(0), maximalzeile)
+        for spalten in quellen {
+          let zellen = spalten.map(j => maximalzeile.at(j, default: "0").trim())
+          assert(zellen.any(zelle => zelle != ""), message: "klausurbögen: in der Zeile der Maximalpunkte ist die Spalte \"" + students.at(0).at(spalten.first()) + "\" leer")
         }
+        if students.len() > 1 { maxPoints = _punkte(maximalzeile, quellen) }
 
         for (key, value) in students.enumerate() {
-          if (key == 1) {
-            // Zweite Zeile: Maximalpunkte - nur für Spalten sammeln, die auch in der Struktur verwendet werden
-            let headerRow = students.at(0)
-            let n = 2
-            let tempPoints = ()
-            while (n < value.len() and n < headerRow.len()) {
-              let headerCell = headerRow.at(n)
-
-              // Nur Punkte für Spalten sammeln, die keine Hauptaufgaben mit Teilaufgaben sind
-              let isMainTaskWithSubtasks = false
-              for (taskName, subtaskCount) in cols {
-                if subtaskCount > 0 and headerCell == taskName {
-                  isMainTaskWithSubtasks = true
-                  break
-                }
-              }
-
-              if not isMainTaskWithSubtasks and not value.at(n).contains(" ") {
-                tempPoints.push(float(value.at(n)))
-              }
-              n += 1
-            }
-            maxPoints = tempPoints
-          } else if (key > 1) {
-            // Ab dritter Zeile: Schülerdaten - gleiche Logik wie bei Maximalpunkten
+          if (key > 1) {
+            // Ab dritter Zeile: Schülerdaten
             let name = value.at(0)
             let note = value.at(1)
-            let headerRow = students.at(0)
-            let n = 2
-            let tempPoints = ()
-
-            while (n < value.len() and n < headerRow.len()) {
-              let headerCell = headerRow.at(n)
-
-              // Nur Punkte für Spalten sammeln, die keine Hauptaufgaben mit Teilaufgaben sind
-              let isMainTaskWithSubtasks = false
-              for (taskName, subtaskCount) in cols {
-                if subtaskCount > 0 and headerCell == taskName {
-                  isMainTaskWithSubtasks = true
-                  break
-                }
-              }
-
-              if not isMainTaskWithSubtasks and not value.at(n).contains(" ") and value.at(n) != "" {
-                tempPoints.push(float(value.at(n)))
-              } else if not isMainTaskWithSubtasks and not value.at(n).contains(" ") {
-                tempPoints.push(0)
-              }
-              n += 1
-            }
+            let tempPoints = _punkte(value, quellen)
 
             klausurbogen(
               result: result,
@@ -588,7 +567,7 @@
               mv: mv,
               note-content: note-display(percentage: tempPoints.sum() / maxPoints.sum(), note: note),
               student-table: createTable(cols: cols, maxPoints: maxPoints, achievedPoints: tempPoints, result: result),
-              grade-table: gradeBoundaries(maxPoints: maxPoints.sum()),
+              grade-table: gradeBoundaries(maxPoints: _summe(maxPoints)),
             )
           }
         }

@@ -10,4 +10,4 @@ keywords = ["Klausurbogen", "Klausur", "Klassenarbeit", "Ergebnisdruck", "Schule
 categories = ["components", "layout"]
 disciplines = ["education"]
 compiler = "0.15.0"
-exclude = ["examples/", "*.pdf"]
+exclude = ["*.pdf", "assets/", "examples/"]

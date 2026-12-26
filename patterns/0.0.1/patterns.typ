@@ -1,3 +1,19 @@
+/// Eine Beschriftung, die breiter ist als der Platz auf der Seite, bricht um;
+/// sonst liefe sie über den Seitenrand hinaus und wäre abgeschnitten. Alles
+/// andere bleibt, wie es ist. Nur innerhalb von `layout` aufrufen.
+///
+/// - item (content, str): die Beschriftung
+/// - left (length): Beginn der Beschriftung, gemessen vom linken Rand des Felds
+/// - available (length): verfügbare Breite
+/// -> content
+#let _umbrechen(item, left, available) = {
+  let room = available - left
+  if measure([#item]).width <= room { return [#item] }
+  // Die ganze Breite nutzen: Je weniger Zeilen, desto weniger verdeckt die
+  // Beschriftung ihre Nachbarn.
+  box(width: room, item)
+}
+
 
 // Was ist items? Gibts da nicht schönere Variablennamen?
 #let kariert(
@@ -60,7 +76,7 @@
           for (key, item) in items.enumerate() {
             content(
               (0.75, autoheight + grid-size - (key + 1) * items-spacing * grid-size),
-              [#box(fill: white, inset: 4pt)[#item]],
+              [#box(fill: white, inset: 4pt, _umbrechen(item, 0.75 * grid-size + 8pt, size.width))],
               anchor: "west",
             )
           }

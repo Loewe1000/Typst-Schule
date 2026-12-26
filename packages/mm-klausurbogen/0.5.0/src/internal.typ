@@ -1,24 +1,16 @@
-// Interne Helfer von klausurboegen. Keine zugesicherte Schnittstelle: Namen und
-// Signaturen dürfen sich in jeder Version ändern. Dokumente benutzen dieses
+// Interne Helfer von mm-klausurbogen. Keine zugesicherte Schnittstelle: Namen
+// und Signaturen dürfen sich in jeder Version ändern. Dokumente benutzen dieses
 // Modul nicht; `mm-klassenarbeit` erreicht darüber die Arbeit auf dem Bogen
-// (`answer-sheet-pages`) und die Prüftabellen (`renamed-parameters`,
-// `allowed-parameters`, `check-names`, `check-values`; die beiden letzten mit
-// `prefix: "answer-sheets."` für die Schlüssel eines Dictionarys).
-//
-// Herkunft: Die Kopf-, Noten- und Tabellen-Helfer stammen aus dem Ast 0.0.4,
-// das Seitenlayout (`is-fold-left`, `is-margin-left`, `writing-area`,
-// `half-page`) aus dem Ast 0.0.5.
+// (`answer-sheet-pages`) und die Prüfungen (`check-names`, `check-values`,
+// `renamed-with-value`; mit `prefix: "answer-sheets."` für die Schlüssel eines
+// Dictionarys).
 //
 // Die Tabellen (Kopf, Notenschlüssel, Punktetabelle) setzt Typsts eingebautes
-// `grid`, nicht mehr tablex: tablex braucht für seine Positionen mehrere
-// Layout-Durchläufe, und in der Arbeit auf dem Bogen reichten die fünf von
-// Typst dann nicht („document did not converge"). `grid` statt `table`, damit
-// `set table`/`show table` eines Dokuments die Bögen wie bisher nicht berührt.
+// `grid` statt `table`, damit `set table`/`show table` eines Dokuments die
+// Bögen nicht berührt.
 //
-// `kariert` (aus @preview/mm-raster) wird nur im Funktionsrumpf importiert: So
-// landet kein Name eines anderen Pakets in `klausurboegen.internal`. Die Prüffunktionen aus `internal/check.typ`
-// (`fail`, `check-named`, `check-value` …) stehen dagegen auf Dateiebene und
-// sind damit auch über dieses Modul erreichbar.
+// `kariert` (aus mm-raster) wird nur im Funktionsrumpf importiert: So landet
+// kein Name eines anderen Pakets in diesem Modul.
 
 #import "internal/check.typ": check-named, check-not-empty, check-positional, check-type, check-value, fail
 
@@ -30,9 +22,8 @@
 /// Paketname für die Fehlermeldungen.
 #let package = "mm-klausurbogen"
 
-/// Alte Parameternamen von `klausurbögen` (0.0.1 bis 0.0.5) und ihr neuer Name.
-/// `weißer-rand` steht gefaltet als `weisser-rand`; `move` hieß `mv` in
-/// `klausurboegen-settings` von klassenarbeit 0.0.8 (heute `mm-klassenarbeit`).
+/// Frühere Namen der Parameter. Nur `mm-klassenarbeit` braucht sie, für seine
+/// Meldungen zu alten Schlüsseln von `answer-sheets`.
 #let renamed-parameters = (
   "exam": "title",
   "subexam": "subtitle",
@@ -98,6 +89,7 @@
 /// Der neue Name samt Wert für einen alten Parameter, dessen Wert sich mit
 /// dem Namen geändert hat (`sek1: true` → `stage: "sek-1"`). `none`, wenn der
 /// Wert unverändert bleibt; dann genügt die Meldung „heißt jetzt" mit dem Namen.
+/// Nur für `mm-klassenarbeit`.
 ///
 /// - name (str): alter Name, bereits gefaltet
 /// - value (any): übergebener Wert
@@ -125,34 +117,19 @@
   }
 }
 
-/// Prüft die Namen eines Aufrufs: alte Namen brechen mit „heißt jetzt" ab
-/// (mit neuem Wert, wo sich auch der Wert geändert hat), unbekannte mit
-/// Tippfehlervorschlag.
-///
-/// Bekannte Grenze: „alt und neu zugleich" wird nur erkannt, wenn der neue
-/// Name in `named` steht oder in `values` einen anderen Wert als die Vorgabe
-/// trägt. `klausurboegen(rand: 4cm, correction-margin: 5cm)` meldet deshalb
-/// nur „`rand` heißt jetzt `correction-margin`": Ein ausdrücklich
-/// geschriebener Vorgabewert ist in der Funktion nicht von einem
-/// weggelassenen Parameter zu unterscheiden. Für Dictionaries (`values` leer,
-/// alle Schlüssel in `named`) gilt die Grenze nicht.
+/// Prüft die Schlüssel eines Dictionarys mit Bogenoptionen: alte Namen brechen
+/// mit „heißt jetzt" ab (mit neuem Wert, wo sich auch der Wert geändert hat),
+/// unbekannte mit Tippfehlervorschlag. Nur für `mm-klassenarbeit`.
 ///
 /// - package-name (str): Paketname für die Meldung
 /// - function (str): Funktionsname für die Meldung
-/// - named (dictionary): benannte Argumente, die nicht deklariert sind (der Sink), oder ein ganzes Dictionary von Schlüsseln
-/// - values (dictionary): deklarierte Parameter, neuer Name → übergebener Wert
+/// - named (dictionary): die Schlüssel und ihre Werte
 /// - prefix (str): steht in der Meldung vor jedem Namen, zum Beispiel `"answer-sheets."`; die Meldung spricht dann von Schlüsseln
 /// -> none
-#let check-names(package-name, function, named, values: (:), prefix: "") = {
-  // Neue Namen, die der Aufruf sichtbar gesetzt hat: So meldet `check-named`
-  // „alt und neu zugleich", obwohl der neue Name nicht im Sink landet.
-  let given = named
-  for (name, value) in values {
-    if name in parameter-defaults and value != parameter-defaults.at(name) { given.insert(name, value) }
-  }
+#let check-names(package-name, function, named, prefix: "") = {
   for (key, value) in named {
     let folded = key.replace("ß", "ss").replace("ä", "ae").replace("ö", "oe").replace("ü", "ue")
-    if folded in renamed-parameters and renamed-parameters.at(folded) not in given {
+    if folded in renamed-parameters and renamed-parameters.at(folded) not in named {
       let new = renamed-with-value(folded, value)
       if new != none {
         fail(
@@ -163,19 +140,15 @@
       }
     }
   }
-  if prefix == "" {
-    check-named(package-name, function, given, renamed: renamed-parameters, allowed: allowed-parameters)
-  } else {
-    let prefixed(names) = names.map(name => prefix + name)
-    check-named(
-      package-name,
-      function,
-      prefixed(given.keys()).zip(given.values()).to-dict(),
-      renamed: prefixed(renamed-parameters.keys()).zip(prefixed(renamed-parameters.values())).to-dict(),
-      allowed: prefixed(allowed-parameters),
-      what: "Schlüssel",
-    )
-  }
+  let prefixed(names) = names.map(name => prefix + name)
+  check-named(
+    package-name,
+    function,
+    prefixed(named.keys()).zip(named.values()).to-dict(),
+    renamed: prefixed(renamed-parameters.keys()).zip(prefixed(renamed-parameters.values())).to-dict(),
+    allowed: prefixed(allowed-parameters),
+    what: "Schlüssel",
+  )
 }
 
 /// Prüft Typen und Werte der Parameter von `klausurboegen`. Geprüft wird, was
@@ -234,15 +207,8 @@
       }
     }
   }
-  for name in ("overprint", "overprint-name", "continuation", "points-table", "correction-margin-blank") {
+  for name in ("overprint", "overprint-name", "continuation", "points-table", "points-table-preprinted", "correction-margin-blank") {
     if name in values { check-type(package-name, function, prefix + name, values.at(name), bool) }
-  }
-  if "points-table-preprinted" in values {
-    let value = values.points-table-preprinted
-    if value == "werte" {
-      fail(package-name, function, "`" + prefix + "points-table-preprinted: \"werte\"` heißt jetzt `true`")
-    }
-    check-type(package-name, function, prefix + "points-table-preprinted", value, bool)
   }
   if "stage" in values {
     check-value(
@@ -251,15 +217,13 @@
       prefix + "stage",
       values.stage,
       ("sek-1", "sek-2"),
-      renamed: ("I": "sek-1", "II": "sek-2", "true": "sek-1", "false": "sek-2"),
+      // Frühere Werte in `mm-klassenarbeit`
+      renamed: ("I": "sek-1", "II": "sek-2"),
     )
   }
   if "subtask-numbering" in values {
     let value = values.subtask-numbering
     check-type(package-name, function, prefix + "subtask-numbering", value, str, example: "\"a)\"")
-    if value == "1." {
-      fail(package-name, function, "`" + prefix + "subtask-numbering: \"1.\"` heißt jetzt `\"1.1\"`")
-    }
     if counting-symbol-count(value) not in (1, 2) {
       fail(
         package-name,
@@ -283,12 +247,31 @@
       prefix + "grid-size",
       value,
       length,
-      // Früher ein Faktor (`scale`): Faktor mal 0,5 cm.
-      example: if type(value) in (int, float) { str(calc.round(value * 0.5, digits: 3)) + "cm" } else { "0.5cm" },
+      example: "0.5cm",
     )
   }
   for name in ("line-height", "correction-margin") {
     if name in values { check-type(package-name, function, prefix + name, values.at(name), length) }
+  }
+  // Längen in `em` lassen sich hier noch nicht vergleichen.
+  for name in ("grid-size", "line-height") {
+    if name in values and values.at(name).em == 0 and values.at(name) <= 0pt {
+      fail(
+        package-name,
+        function,
+        "`" + prefix + name + ": " + repr(values.at(name)) + "` – die Länge muss größer als 0 sein",
+      )
+    }
+  }
+  if "correction-margin" in values {
+    let value = values.correction-margin
+    if value.em == 0 and (value < 0pt or value >= 21cm) {
+      fail(
+        package-name,
+        function,
+        "`" + prefix + "correction-margin: " + repr(value) + "` – ein Wert von `0cm` bis unter `21cm` (Seitenbreite) ist möglich",
+      )
+    }
   }
   if "correction-margin-side" in values {
     check-value(
@@ -297,7 +280,6 @@
       prefix + "correction-margin-side",
       values.correction-margin-side,
       ("inside", "outside"),
-      renamed: (innen: "inside", aussen: "outside"),
     )
   }
   if "correction-margin-stroke" in values {
@@ -339,7 +321,7 @@
 /// Kopfzeile des Bogens: Logo, Titel und Untertitel, Datum, Klasse und Lehrkraft.
 ///
 /// - title (content, str, none): Titel
-/// - subtitle (content, none): Untertitel (erscheint nur mit Logo)
+/// - subtitle (content, str, none): Untertitel
 /// - class (content, str, none): Klasse
 /// - date (content, str, none): Datum
 /// - teacher (content, str, none): Lehrkraft
@@ -356,35 +338,28 @@
   overprint: false,
 ) = {
   set text(font: font-stack, hyphenate: true, lang: "de")
-  // Ein fehlender Text wird als leerer Text gesetzt, nicht als nichts: Eine
-  // leere Zeile hat eine Höhe, und der Kopf soll ohne Untertitel genauso hoch
-  // sein wie bisher mit `subexam: ""`.
+  // Klasse und Lehrkraft: nur, was angegeben ist. Ein fehlender Text wird als
+  // leerer Text gesetzt, nicht als nichts: Eine leere Zeile hat eine Höhe.
+  let group = (class, teacher).filter(value => value != none).join(" - ")
   let text-or-empty(value) = if value == none { "" } else { value }
-  let (title, subtitle, class, date, teacher) = (title, subtitle, class, date, teacher).map(text-or-empty)
+  let (title, subtitle-text, date, group) = (title, subtitle, date, group).map(text-or-empty)
+  let title-line = text(16pt, weight: "semibold")[#title]
   grid(
     columns: (2.5cm, 1fr, 2.5cm),
     align: center + horizon,
     stroke: none,
     inset: 3pt,
-    ..if logo != none {
-      (
-        grid.cell(rowspan: 2, align: left + horizon, inset: 0pt)[#text(16pt, weight: "semibold")[#box(height: 1cm)[#logo]]],
-        grid.cell(rowspan: 2)[#stack(spacing: 2mm, text(16pt, weight: "semibold")[#title], text(
-          12pt,
-          weight: "regular",
-        )[#subtitle])],
-        grid.cell(align: right + horizon)[#date],
-        grid.cell(align: right + horizon)[#class - #teacher],
-      )
+    grid.cell(rowspan: 2, align: left + horizon, inset: 0pt, if logo != none {
+      text(16pt, weight: "semibold")[#box(height: 1cm)[#logo]]
+    }),
+    // Mit Logo bleibt der Platz für den Untertitel auch ohne Untertitel.
+    grid.cell(rowspan: 2, if logo != none or subtitle != none {
+      stack(spacing: 2mm, title-line, text(12pt, weight: "regular")[#subtitle-text])
     } else {
-      (
-        [],
-        grid.cell(rowspan: 2)[#text(16pt, weight: "semibold")[#title]],
-        grid.cell(align: right + horizon)[#date],
-        [],
-        grid.cell(align: right + horizon)[#class - #teacher],
-      )
-    },
+      title-line
+    }),
+    grid.cell(align: right + horizon)[#date],
+    grid.cell(align: right + horizon)[#group],
   )
 
   if overprint {
@@ -474,6 +449,73 @@
 } else {
   8cm
 }
+
+// ─── Spalten der CSV-Datei ───────────────────────────────────────────────────
+
+/// Zerlegt einen Spaltenkopf in Aufgabe und Teilaufgabe: `"A1 c)"` und
+/// `"A1.3"` sind Teil 3 von `"A1"`. Alles andere ist eine Aufgabe ohne Teile.
+///
+/// - name (str): Spaltenkopf
+/// -> dictionary: `task` (str) und `part` (int; str, wenn der Kopf keinen einzelnen Buchstaben nennt; none: keine Teilaufgabe)
+#let split-column-name(name) = {
+  let letter = name.match(regex("^(.*\\S)\\s+(\\S*[a-z]\\))$"))
+  if letter != none {
+    let (task, part) = letter.captures
+    let position = if part.len() == 2 { "abcdefghijklmnopqrstuvwxyz".position(part.first()) }
+    return (task: task, part: if position != none { position + 1 } else { part })
+  }
+  let number = name.match(regex("^([^.]+)\\.0*([1-9]\\d*)$"))
+  if number != none {
+    return (task: number.captures.first(), part: int(number.captures.last()))
+  }
+  (task: name, part: none)
+}
+
+/// Ordnet die Spalten der CSV-Datei den Aufgaben zu. Teilaufgaben stehen auch
+/// dann bei ihrer Aufgabe, wenn die Spalten in der Datei verstreut sind.
+/// Gleichnamige Spalten gehören zusammen (ihre Punkte werden addiert).
+/// Summenspalten fallen weg: eine Aufgabe, zu der es Teilaufgaben gibt, oder
+/// eine Aufgabe, deren Maximalpunkte ein Leerzeichen enthalten (`"7.00  7/7"`).
+///
+/// - header (array): Kopfzeile
+/// - maximum (array): Zeile der Maximalpunkte
+/// -> dictionary: `tasks` (Aufgabe → Liste ihrer Teile, leer ohne Teilaufgaben) und `sources` (je Tabellenspalte die Nummern der CSV-Spalten)
+#let read-columns(header, maximum) = {
+  let names = header.map(cell => split-column-name(cell.trim()))
+  let divided = names.slice(2).filter(name => name.part != none).map(name => name.task)
+  let entries = (:)
+  for (index, name) in names.enumerate() {
+    if index < 2 or name.task == "" { continue }
+    let parts = entries.at(name.task, default: ())
+    let is-sum = (
+      name.part == none and (name.task in divided or maximum.at(index, default: "").trim().contains(" "))
+    )
+    if not is-sum {
+      let known = parts.position(entry => entry.part == name.part)
+      if known == none {
+        parts.push((part: name.part, sources: (index,)))
+      } else {
+        parts.at(known).sources.push(index)
+      }
+    }
+    // Auch eine Summenspalte legt die Reihenfolge der Aufgaben fest.
+    entries.insert(name.task, parts)
+  }
+  let tasks = (:)
+  let sources = ()
+  for (task, parts) in entries {
+    if parts.len() == 0 { continue }
+    tasks.insert(task, parts.map(entry => entry.part).filter(part => part != none))
+    sources += parts.map(entry => entry.sources)
+  }
+  (tasks: tasks, sources: sources)
+}
+
+/// Punktsumme ohne Rechenrest (1,1 + 2,2 = 3,3 statt 3,3000000000000003).
+///
+/// - points (array): Zahlen
+/// -> int, float
+#let total(points) = calc.round(points.sum(default: 0), digits: 6)
 
 // ─── Tabellen und Note des Ergebnisdrucks ────────────────────────────────────
 
@@ -614,16 +656,17 @@
 /// stehen immer Buchstaben.
 ///
 /// - pattern (str): `subtask-numbering`
-/// - index (int): Teilaufgabe, ab 0
+/// - part (int, str): Nummer der Teilaufgabe, ab 1; ein Text bleibt, wie er ist
 /// - stage (str): `"sek-1"` oder `"sek-2"`
 /// -> str
-#let subtask-label(pattern, index, stage) = {
-  if stage == "sek-1" { return numbering("a)", index + 1) }
+#let subtask-label(pattern, part, stage) = {
+  if type(part) == str { return part }
+  if stage == "sek-1" { return numbering("a)", part) }
   let symbols = "1aAiIαΑ*①⓵一壹あいアイא가ㄱ١۱१০ক"
   let clusters = pattern.clusters()
   let positions = range(clusters.len()).filter(position => clusters.at(position) in symbols)
-  let part = if positions.len() >= 2 { clusters.slice(positions.at(1)).join() } else { pattern }
-  numbering(part, index + 1)
+  let counted = if positions.len() >= 2 { clusters.slice(positions.at(1)).join() } else { pattern }
+  numbering(counted, part)
 }
 
 /// Punktetabelle des Ergebnisdrucks.
@@ -634,7 +677,7 @@
 /// einen Bogen mit Vordruck). Ausgeblendetes wird mit `hide` gesetzt, damit
 /// die Tabelle in allen drei Fällen genau gleich groß ist.
 ///
-/// - columns (dictionary): Aufgabenname → Zahl der Teilaufgaben (0: keine)
+/// - columns (dictionary): Aufgabenname → Liste der Teilaufgaben (Nummern ab 1; leer: keine)
 /// - max-points (array): mögliche Punkte je Spalte
 /// - achieved-points (array): erreichte Punkte je Spalte
 /// - overprint (bool): Ergebnisdruck; ohne ihn entsteht nichts
@@ -659,7 +702,6 @@
     "part",
     part,
     ("all", "frame", "values"),
-    renamed: (alles: "all", rahmen: "frame", werte: "values"),
   )
   let print-color = if overprint and part != "values" { black } else { white }
   let framed(x) = if part == "values" { hide(x) } else { x }
@@ -668,13 +710,12 @@
   let subtask-row = ()
   let column-count = 0
 
-  let has-subtasks = columns.values().filter(x => x != 0).len() > 0
-  for (key, count) in columns {
+  let has-subtasks = columns.values().any(parts => parts.len() > 0)
+  for (key, parts) in columns {
+    let count = parts.len()
     if (count > 1) {
       header-row.push(grid.cell(colspan: count)[#framed[*#key*]])
-      for subtask in range(0, count) {
-        subtask-row.push(subtask-label(subtask-numbering, subtask, stage))
-      }
+      subtask-row += parts.map(part => subtask-label(subtask-numbering, part, stage))
     } else {
       if has-subtasks {
         header-row.push(grid.cell(rowspan: 2)[#framed[*#key*]])
@@ -704,10 +745,10 @@
           ..subtask-row.map(x => framed[*#x*]),
           framed(text(size: 8pt, [*mögliche Punkte*])),
           ..max-points.map(x => number-cell(x, framed)),
-          number-cell(max-points.sum(), framed),
+          number-cell(total(max-points), framed),
           framed(text(size: 8pt, [*erreichte Punkte*])),
           ..achieved-points.map(x => number-cell(x, valued)),
-          number-cell(achieved-points.sum(), valued),
+          number-cell(total(achieved-points), valued),
         ),
       )
     } else {
@@ -726,10 +767,10 @@
           ..subtask-row.map(x => framed[*#x*]),
           framed(text(size: 8pt, [*mögliche Punkte*])),
           ..max-points.map(x => number-cell(x, framed)),
-          number-cell(max-points.sum(), framed),
+          number-cell(total(max-points), framed),
           framed(text(size: 8pt, [*erreichte Punkte*])),
           ..achieved-points.map(x => number-cell(x, valued)),
-          number-cell(achieved-points.sum(), valued),
+          number-cell(total(achieved-points), valued),
         ),
       )
     }
@@ -770,9 +811,8 @@
 #let writing-area(page-number, height, pattern: "squares", grid-size: 0.5cm, line-height: 8mm) = place(
   top + if is-fold-left(page-number) { left } else { right },
   if pattern == "lines" {
-    // Bewusste Abweichung: statt `liniert` und `kariert` ein eigener Nachbau, weil das gleiche PDF vorgeht.
-    // Nicht `patterns.liniert`: Dessen Linien liegen anders (halbe Zeile
-    // Vorschub, Abstand darunter); der Bogen soll aussehen wie in 0.0.5.
+    // Nicht `liniert` aus mm-raster: Dessen Linien liegen anders (halbe Zeile
+    // Vorschub, Abstand darunter).
     let count = calc.floor((height - 1cm) / line-height)
     box(width: 100%, height: height, for index in range(1, count + 1) {
       place(top + left, dy: index * line-height, line(length: 100%, stroke: 0.5pt + luma(150)))
@@ -944,7 +984,7 @@
 /// - back-page (content, str, auto): Inhalt von Seite 4. `auto`: „Platz für Nebenrechnungen". Keine nummerierten Aufgaben
 /// - margin (length, dictionary): Seitenrand, eine Länge oder `(top:, bottom:, x:)`
 /// - header-spacing (length): Abstand zwischen Kopfbereich und erster Aufgabe
-/// - ..deprecated (arguments): fängt alte Namen ab, nimmt nichts an
+/// - ..unknown (arguments): fängt unbekannte Angaben ab
 /// -> dictionary
 #let answer-sheet-pages(
   title: none,
@@ -964,30 +1004,14 @@
   back-page: auto,
   margin: (top: 12mm, bottom: 16mm, x: 12mm),
   header-spacing: 4mm,
-  ..deprecated,
+  ..unknown,
 ) = {
   let function = "internal.answer-sheet-pages"
-  let rule = "der Seitenrand steht in `margin: (top:, bottom:, x:)`"
-  check-positional(package, function, deprecated)
+  check-positional(package, function, unknown)
   check-named(
     package,
     function,
-    deprecated,
-    renamed: (
-      "exam": "title",
-      "subexam": "subtitle",
-      "sek1": "stage",
-      "sub": "continuation",
-      "result-table": "points-table",
-      "vorschlag": "proposal",
-      "numbering": "subtask-numbering",
-      "mv": "offset",
-      "aufgaben": "task-points",
-      "tabelle": "points-table-preprinted",
-      "rueckseite": "back-page",
-      "abstand": "header-spacing",
-    ),
-    removed: (rand: rule, unten: rule),
+    unknown,
     allowed: (
       "title",
       "subtitle",
@@ -1087,7 +1111,7 @@
     // Spalte je Teilaufgabe, so wie der Ergebnisdruck aus einer CSV mit
     // Teilaufgaben ("A1 a)" …) sie baut. Die Box wird dadurch passend größer.
     for (name, points) in task-points {
-      columns.insert(str(name), if type(points) == array { points.len() } else { 0 })
+      columns.insert(str(name), if type(points) == array { range(1, points.len() + 1) } else { () })
     }
     let maximum = task-points.map(entry => entry.at(1)).flatten()
     let table-frame = points-table-content(
@@ -1100,7 +1124,7 @@
       offset: offset,
       part: "frame",
     )
-    let boundaries = hide(grade-boundaries(max-points: maximum.sum(), stage: stage, overprint: true, offset: offset))
+    let boundaries = hide(grade-boundaries(max-points: total(maximum), stage: stage, overprint: true, offset: offset))
     if points-table-preprinted { (table-frame, boundaries) } else {
       (
         block(

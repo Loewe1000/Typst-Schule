@@ -478,6 +478,73 @@
   8cm
 }
 
+// ─── Spalten der CSV-Datei ───────────────────────────────────────────────────
+
+/// Zerlegt einen Spaltenkopf in Aufgabe und Teilaufgabe: `"A1 c)"` und
+/// `"A1.3"` sind Teil 3 von `"A1"`. Alles andere ist eine Aufgabe ohne Teile.
+///
+/// - name (str): Spaltenkopf
+/// -> dictionary: `task` (str) und `part` (int; str, wenn der Kopf keinen einzelnen Buchstaben nennt; none: keine Teilaufgabe)
+#let split-column-name(name) = {
+  let letter = name.match(regex("^(.*\\S)\\s+(\\S*[a-z]\\))$"))
+  if letter != none {
+    let (task, part) = letter.captures
+    let position = if part.len() == 2 { "abcdefghijklmnopqrstuvwxyz".position(part.first()) }
+    return (task: task, part: if position != none { position + 1 } else { part })
+  }
+  let number = name.match(regex("^([^.]+)\\.0*([1-9]\\d*)$"))
+  if number != none {
+    return (task: number.captures.first(), part: int(number.captures.last()))
+  }
+  (task: name, part: none)
+}
+
+/// Ordnet die Spalten der CSV-Datei den Aufgaben zu. Teilaufgaben stehen auch
+/// dann bei ihrer Aufgabe, wenn die Spalten in der Datei verstreut sind.
+/// Gleichnamige Spalten gehören zusammen (ihre Punkte werden addiert).
+/// Summenspalten fallen weg: eine Aufgabe, zu der es Teilaufgaben gibt, oder
+/// eine Aufgabe, deren Maximalpunkte ein Leerzeichen enthalten (`"7.00  7/7"`).
+///
+/// - header (array): Kopfzeile
+/// - maximum (array): Zeile der Maximalpunkte
+/// -> dictionary: `tasks` (Aufgabe → Liste ihrer Teile, leer ohne Teilaufgaben) und `sources` (je Tabellenspalte die Nummern der CSV-Spalten)
+#let read-columns(header, maximum) = {
+  let names = header.map(cell => split-column-name(cell.trim()))
+  let divided = names.slice(2).filter(name => name.part != none).map(name => name.task)
+  let entries = (:)
+  for (index, name) in names.enumerate() {
+    if index < 2 or name.task == "" { continue }
+    let parts = entries.at(name.task, default: ())
+    let is-sum = (
+      name.part == none and (name.task in divided or maximum.at(index, default: "").trim().contains(" "))
+    )
+    if not is-sum {
+      let known = parts.position(entry => entry.part == name.part)
+      if known == none {
+        parts.push((part: name.part, sources: (index,)))
+      } else {
+        parts.at(known).sources.push(index)
+      }
+    }
+    // Auch eine Summenspalte legt die Reihenfolge der Aufgaben fest.
+    entries.insert(name.task, parts)
+  }
+  let tasks = (:)
+  let sources = ()
+  for (task, parts) in entries {
+    if parts.len() == 0 { continue }
+    tasks.insert(task, parts.map(entry => entry.part).filter(part => part != none))
+    sources += parts.map(entry => entry.sources)
+  }
+  (tasks: tasks, sources: sources)
+}
+
+/// Punktsumme ohne Rechenrest (1,1 + 2,2 = 3,3 statt 3,3000000000000003).
+///
+/// - points (array): Zahlen
+/// -> int, float
+#let total(points) = calc.round(points.sum(default: 0), digits: 6)
+
 // ─── Tabellen und Note des Ergebnisdrucks ────────────────────────────────────
 
 /// Notenschlüssel als Tabelle (nur beim Ergebnisdruck sichtbar).
@@ -617,16 +684,17 @@
 /// stehen immer Buchstaben.
 ///
 /// - pattern (str): `subtask-numbering`
-/// - index (int): Teilaufgabe, ab 0
+/// - part (int, str): Nummer der Teilaufgabe, ab 1; ein Text bleibt, wie er ist
 /// - stage (str): `"sek-1"` oder `"sek-2"`
 /// -> str
-#let subtask-label(pattern, index, stage) = {
-  if stage == "sek-1" { return numbering("a)", index + 1) }
+#let subtask-label(pattern, part, stage) = {
+  if type(part) == str { return part }
+  if stage == "sek-1" { return numbering("a)", part) }
   let symbols = "1aAiIαΑ*①⓵一壹あいアイא가ㄱ١۱१০ক"
   let clusters = pattern.clusters()
   let positions = range(clusters.len()).filter(position => clusters.at(position) in symbols)
-  let part = if positions.len() >= 2 { clusters.slice(positions.at(1)).join() } else { pattern }
-  numbering(part, index + 1)
+  let counted = if positions.len() >= 2 { clusters.slice(positions.at(1)).join() } else { pattern }
+  numbering(counted, part)
 }
 
 /// Punktetabelle des Ergebnisdrucks.
@@ -637,7 +705,7 @@
 /// einen Bogen mit Vordruck). Ausgeblendetes wird mit `hide` gesetzt, damit
 /// die Tabelle in allen drei Fällen genau gleich groß ist.
 ///
-/// - columns (dictionary): Aufgabenname → Zahl der Teilaufgaben (0: keine)
+/// - columns (dictionary): Aufgabenname → Liste der Teilaufgaben (Nummern ab 1; leer: keine)
 /// - max-points (array): mögliche Punkte je Spalte
 /// - achieved-points (array): erreichte Punkte je Spalte
 /// - overprint (bool): Ergebnisdruck; ohne ihn entsteht nichts
@@ -671,13 +739,12 @@
   let subtask-row = ()
   let column-count = 0
 
-  let has-subtasks = columns.values().filter(x => x != 0).len() > 0
-  for (key, count) in columns {
+  let has-subtasks = columns.values().any(parts => parts.len() > 0)
+  for (key, parts) in columns {
+    let count = parts.len()
     if (count > 1) {
       header-row.push(grid.cell(colspan: count)[#framed[*#key*]])
-      for subtask in range(0, count) {
-        subtask-row.push(subtask-label(subtask-numbering, subtask, stage))
-      }
+      subtask-row += parts.map(part => subtask-label(subtask-numbering, part, stage))
     } else {
       if has-subtasks {
         header-row.push(grid.cell(rowspan: 2)[#framed[*#key*]])
@@ -707,10 +774,10 @@
           ..subtask-row.map(x => framed[*#x*]),
           framed(text(size: 8pt, [*mögliche Punkte*])),
           ..max-points.map(x => number-cell(x, framed)),
-          number-cell(max-points.sum(), framed),
+          number-cell(total(max-points), framed),
           framed(text(size: 8pt, [*erreichte Punkte*])),
           ..achieved-points.map(x => number-cell(x, valued)),
-          number-cell(achieved-points.sum(), valued),
+          number-cell(total(achieved-points), valued),
         ),
       )
     } else {
@@ -729,10 +796,10 @@
           ..subtask-row.map(x => framed[*#x*]),
           framed(text(size: 8pt, [*mögliche Punkte*])),
           ..max-points.map(x => number-cell(x, framed)),
-          number-cell(max-points.sum(), framed),
+          number-cell(total(max-points), framed),
           framed(text(size: 8pt, [*erreichte Punkte*])),
           ..achieved-points.map(x => number-cell(x, valued)),
-          number-cell(achieved-points.sum(), valued),
+          number-cell(total(achieved-points), valued),
         ),
       )
     }
@@ -1092,7 +1159,7 @@
     // Spalte je Teilaufgabe, so wie der Ergebnisdruck aus einer CSV mit
     // Teilaufgaben ("A1 a)" …) sie baut. Die Box wird dadurch passend größer.
     for (name, points) in task-points {
-      columns.insert(str(name), if type(points) == array { points.len() } else { 0 })
+      columns.insert(str(name), if type(points) == array { range(1, points.len() + 1) } else { () })
     }
     let maximum = task-points.map(entry => entry.at(1)).flatten()
     let table-frame = points-table-content(
@@ -1105,7 +1172,7 @@
       offset: offset,
       part: "frame",
     )
-    let boundaries = hide(grade-boundaries(max-points: maximum.sum(), stage: stage, overprint: true, offset: offset))
+    let boundaries = hide(grade-boundaries(max-points: total(maximum), stage: stage, overprint: true, offset: offset))
     if points-table-preprinted { (table-frame, boundaries) } else {
       (
         block(

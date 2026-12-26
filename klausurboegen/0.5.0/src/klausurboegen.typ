@@ -6,7 +6,7 @@
 
 #import "internal/check.typ": check-positional, fail
 #import "internal.typ": (
-  check-names, check-values, grade-boundaries, grade-display, points-table-content, sheet,
+  check-names, check-values, grade-boundaries, grade-display, points-table-content, read-columns, sheet, total,
 )
 
 /// Erstellt Klausurbögen im A3-Querformat: einmal falten ergibt vier Seiten
@@ -31,7 +31,7 @@
 /// - class (content, str, none): Klasse oder Kurs.
 /// - date (content, str, none): Datum der Arbeit.
 /// - logo (content, str, auto, none): Logo links im Kopf, zum Beispiel `image("logo.svg")`. `auto`: das Schullogo des Pakets. `none`: kein Logo; dann entfällt auch der Untertitel.
-/// - results (array): Braucht `title`. Zeilen einer CSV-Datei, zum Beispiel `csv("ergebnisse.csv")`: Kopfzeile, Zeile der Maximalpunkte, dann je Schüler eine Zeile. Spalte 1 ist der Name, Spalte 2 die Note, ab Spalte 3 stehen die Aufgaben. Teilaufgaben heißen in der Kopfzeile `"A1 a)"` oder `"A1.1"`. Gleichnamige Spalten (zweimal `"A1 c)"`, weil eine Teilaufgabe aufgeteilt bewertet wurde) werden zu einer Spalte addiert. Eine leere Zelle zählt 0 Punkte, Zellen mit Leerzeichen und leere Zeilen werden übersprungen. Je Schülerzeile entsteht ein Bogen.
+/// - results (array): Braucht `title`. Zeilen einer CSV-Datei, zum Beispiel `csv("ergebnisse.csv")`: Kopfzeile, Zeile der Maximalpunkte, dann je Schüler eine Zeile. Spalte 1 ist der Name, Spalte 2 die Note, ab Spalte 3 stehen die Aufgaben. Teilaufgaben heißen in der Kopfzeile `"A1 a)"` oder `"A1.1"`. Gleichnamige Spalten (zweimal `"A1 c)"`, weil eine Teilaufgabe aufgeteilt bewertet wurde) werden zu einer Spalte addiert. Eine leere Zelle zählt 0 Punkte, leere Zeilen und Summenspalten (`"A1"` neben `"A1 a)"`, Maximalpunkte wie `"7.00  7/7"`) werden übersprungen. Je Schülerzeile entsteht ein Bogen.
 /// - overprint (bool): Ergebnisdruck: nur Punktetabelle, Note und Notenschlüssel zum Überdrucken der beschriebenen Bögen. Braucht `results` und `title`.
 /// - overprint-name (bool): Setzt beim Ergebnisdruck den Namen aus Spalte 1 klein über „Name:“, zur Kontrolle der Reihenfolge. Wirkt nur mit `overprint`.
 /// - stage (str): `"sek-1"` (Noten 1 bis 6) oder `"sek-2"` (15 bis 0 Punkte); bestimmt den Notenschlüssel.
@@ -140,40 +140,8 @@
       float(cell)
     }
 
-    let columns = (:)
-    let max-points = ()
-    // Leere Zeilen (z. B. am Ende der CSV) ignorieren; leere Kopfspalten
-    // (abschließendes Komma der CSV) werden in den Schleifen übersprungen.
+    // Leere Zeilen (z. B. am Ende der CSV) ignorieren
     let rows = results.filter(row => row.len() > 1 and row.any(cell => cell.trim() != ""))
-    // Gleichnamige Aufgabenspalten (z. B. zweimal "A4 c)", wenn eine
-    // Teilaufgabe im Korrekturprogramm aufgeteilt ist) werden zu einer Spalte
-    // addiert. Leer bleibt die Zelle nur, wenn alle Teile leer sind; Zellen
-    // mit Leerzeichen (Summen wie "6.00  6/7") werden nicht addiert.
-    let rows = if rows.len() == 0 { rows } else {
-      let header = rows.at(0)
-      let groups = () // je Spalte die Indizes der gleichnamigen Spalten
-      let seen = (:) // Spaltenname → Position in groups
-      for (j, name) in header.enumerate() {
-        if j >= 2 and name.trim() != "" and name in seen {
-          let g = seen.at(name)
-          groups.at(g) = groups.at(g) + (j,)
-        } else {
-          if j >= 2 and name.trim() != "" { seen.insert(name, groups.len()) }
-          groups.push((j,))
-        }
-      }
-      if groups.all(g => g.len() == 1) { rows } else {
-        (groups.map(g => header.at(g.first())),) + rows.slice(1).map(row => groups.map(g => {
-          let cells = g.map(j => row.at(j, default: ""))
-          if g.len() == 1 { cells.first() }
-          else if cells.all(c => c.trim() == "") { "" }
-          else if cells.any(c => c.trim().contains(" ")) { cells.find(c => c.trim() != "") }
-          else {
-            str(cells.filter(c => c.trim() != "").map(c => points-number(c.trim(), row.first(), header.at(g.first()))).sum())
-          }
-        }))
-      }
-    }
     if title == none and overprint {
       fail(
         "klausurboegen",
@@ -204,82 +172,27 @@
             + " in `results` – Kopfzeile, Maximalpunkte und je Schüler eine Zeile übergeben",
         )
       } else {
-        // Erste Zeile: Kopfzeile bestimmt die Spaltenstruktur
-        let header-row = rows.at(0)
-        let n = 2
-        while (n < header-row.len()) {
-          let header-cell = header-row.at(n)
-          if header-cell.trim() == "" {
-            n = n + 1
-            continue
-          }
+        // Die ersten zwei Zeilen (Kopf, Maximalpunkte) bestimmen die Spalten.
+        let header = rows.first()
+        let maximum = rows.at(1, default: ())
+        let (tasks, sources) = read-columns(header, maximum)
 
-          // Teilaufgaben erkennen
-          let is-subtask = false
-          let main-task = ""
-
-          // Muster: "A1 a)", "A2 b)" usw., alle Buchstaben von a) bis z)
-          if header-cell.contains(" ") and header-cell.match(regex("[a-z]\)$")) != none {
-            is-subtask = true
-            main-task = header-cell.split(" ").at(0)
-          } // Muster: "A1.1", "A2.2" usw.
-          else if header-cell.contains(".") and header-cell.split(".").len() == 2 {
-            let parts = header-cell.split(".")
-            if parts.at(1).match(regex("^\d+$")) != none {
-              is-subtask = true
-              main-task = parts.at(0)
-            }
-          }
-
-          if is-subtask and main-task != "" {
-            if main-task not in columns {
-              columns.insert(main-task, 1)
-            } else {
-              columns.at(main-task) = columns.at(main-task) + 1
-            }
+        // Punkte einer Zeile in der Reihenfolge der Punktetabelle. Eine fehlende
+        // Zelle zählt wie eine leere; aus "6.00  6/7" zählt die erste Zahl.
+        let row-points(row, row-name, empty-is-zero) = sources.map(indices => {
+          let column-name = header.at(indices.first()).trim()
+          let cells = indices.map(index => row.at(index, default: "").trim()).filter(cell => cell != "")
+          if cells.len() == 0 {
+            if empty-is-zero { 0 } else { points-number("", row-name, column-name) }
           } else {
-            // Hauptaufgabe ohne Teilaufgaben
-            columns.insert(header-cell, 0)
+            total(cells.map(cell => points-number(cell.split().first(), row-name, column-name)))
           }
-          n = n + 1
-        }
+        })
 
-        // Punkte einer Zeile: nur Spalten, die keine Hauptaufgabe mit
-        // Teilaufgaben sind; Zellen mit Leerzeichen werden übersprungen.
-        let row-points(row, row-name, empty-is-zero) = {
-          let points = ()
-          let n = 2
-          while (n < row.len() and n < header-row.len()) {
-            let header-cell = header-row.at(n)
-            if header-cell.trim() == "" {
-              n += 1
-              continue
-            }
-            let is-main-task-with-subtasks = false
-            for (task-name, subtask-count) in columns {
-              if subtask-count > 0 and header-cell == task-name {
-                is-main-task-with-subtasks = true
-                break
-              }
-            }
-            let cell = row.at(n)
-            if not is-main-task-with-subtasks and not cell.contains(" ") {
-              if empty-is-zero and cell == "" {
-                points.push(0)
-              } else {
-                points.push(points-number(cell, row-name, header-cell))
-              }
-            }
-            n += 1
-          }
-          points
-        }
+        let max-points = if rows.len() > 1 { row-points(maximum, "Maximalpunkte", false) } else { () }
 
         for (index, row) in rows.enumerate() {
-          if (index == 1) {
-            // Zweite Zeile: Maximalpunkte
-            max-points = row-points(row, "Maximalpunkte", false)
-          } else if (index > 1) {
+          if (index > 1) {
             // Ab der dritten Zeile: je Schüler ein Bogen
             let name = row.at(0)
             let grade = row.at(1)
@@ -288,7 +201,7 @@
             if not overprint {
               sheet(settings, name: name)
             } else {
-              if max-points.len() == 0 or max-points.sum() == 0 {
+              if total(max-points) == 0 {
                 fail(
                   "klausurboegen",
                   function,
@@ -324,7 +237,7 @@
                   offset: offset,
                 ),
                 points-content: points-table-content(
-                  columns: columns,
+                  columns: tasks,
                   max-points: max-points,
                   achieved-points: achieved-points,
                   overprint: true,
@@ -334,7 +247,7 @@
                   part: if points-table-preprinted { "values" } else { "all" },
                 ),
                 grade-table: grade-boundaries(
-                  max-points: max-points.sum(),
+                  max-points: total(max-points),
                   stage: stage,
                   overprint: true,
                   offset: offset,

@@ -17,6 +17,22 @@
   type(inhalt) == content and inhalt.func() == block and type(inhalt.at("height", default: auto)) == fraction
 )
 
+/// Eine Beschriftung, die breiter ist als der Platz auf der Seite, bricht um;
+/// sonst liefe sie über den Seitenrand hinaus und wäre abgeschnitten. Alles
+/// andere bleibt, wie es ist. Nur innerhalb von `layout` aufrufen.
+///
+/// - item (content, str): die Beschriftung
+/// - left (length): Beginn der Beschriftung, gemessen vom linken Rand des Felds
+/// - available (length): verfügbare Breite
+/// -> content
+#let _umbrechen(item, left, available) = {
+  let room = available - left
+  if measure([#item]).width <= room { return [#item] }
+  // Die ganze Breite nutzen: Je weniger Zeilen, desto weniger verdeckt die
+  // Beschriftung ihre Nachbarn.
+  box(width: room, item)
+}
+
 /// Erstellt ein kariertes Schreibfeld.
 ///
 /// Zeichnet ein kariertes Raster mit optionalen Beschriftungen und Annotationen.
@@ -115,7 +131,7 @@
           for (key, item) in items.enumerate() {
             draw.content(
               (0.75, autoheight - (key * items-spacing + 1) * grid-size),
-              [#box(fill: white, inset: 4pt)[#item]],
+              [#box(fill: white, inset: 4pt, _umbrechen(item, 0.75 * grid-size + 8pt, size.width))],
               anchor: "west",
             )
           }
@@ -123,7 +139,7 @@
         if content != [] {
           draw.content(
             (grid-size, autoheight),
-            [#box(inset: (y: 2 / 3 * grid-size), width: if effective-width != auto { effective-width * grid-size } else { calc.round((size.width / grid-size)) * grid-size - 2 * grid-size }, content)],
+            [#box(inset: (y: 2 / 3 * grid-size), width: if type(effective-width) == length { effective-width - 2 * grid-size } else if effective-width != auto { effective-width * grid-size } else { calc.round((size.width / grid-size)) * grid-size - 2 * grid-size }, content)],
             anchor: "north-west",
           )
         }
@@ -216,7 +232,7 @@
             for (key, item) in items.enumerate() {
               content(
                 (0.1, (effective-rows - 1) - key * items-spacing),
-                [#item],
+                _umbrechen(item, 0.1 * line-height, size.width),
                 anchor: "south-west",
               )
             }
