@@ -232,7 +232,8 @@
     let seperationLines = ()
 
     for (index, value) in gradeBorders.enumerate() {
-      let calculatedBorder = value * maxPoints
+      // Auf 6 Stellen gerundet: 0,55 · 100 ergibt sonst 55,00000000000001 und die Grenze rutscht auf 55,5.
+      let calculatedBorder = calc.round(value * maxPoints, digits: 6)
       let roundedBorder = calc.round(2 * value * maxPoints, digits: 0) / 2
 
       if (roundedBorder < calculatedBorder) {

@@ -504,7 +504,8 @@
   let separation-lines = ()
 
   for (index, value) in borders.enumerate() {
-    let calculated-border = value * max-points
+    // Auf 6 Stellen gerundet: 0,55 · 100 ergibt sonst 55,00000000000001 und die Grenze rutscht auf 55,5.
+    let calculated-border = calc.round(value * max-points, digits: 6)
     let rounded-border = calc.round(2 * value * max-points, digits: 0) / 2
 
     if (rounded-border < calculated-border) {
