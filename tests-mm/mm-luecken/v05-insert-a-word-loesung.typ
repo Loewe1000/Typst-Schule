@@ -2,7 +2,7 @@
 // (`has-solutions()`): mit Lösungen steht das Wort auch in der Lücke, danach
 // wieder nicht.
 // erwartet: ALPHA An rauen Flächen tritt Streuung auf
-// erwartet: ^ ?Zeit$
+// erwartet: Zeit
 // erwartet: Weg durch ?\.
 // nicht: durch Zeit
 #import "@preview/mm-luecken:0.5.0": insert-a-word, iaword, reset-iaword

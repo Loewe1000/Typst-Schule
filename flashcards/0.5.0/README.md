@@ -28,3 +28,8 @@ Eine Vorlage zum Kopieren liegt in `template/lernkarten.typ`, ein größeres
 Beispiel in `examples/physik-mathe.typ`.
 
 Umstieg von älteren Versionen: Namen siehe Handbuch, Abschnitt Umstieg.
+
+## Herkunft und Lizenz
+
+Basiert auf dem Paket [cartao](https://typst.app/universe/package/cartao) von
+Gavin Vales (Copyright (c) 2023, MIT-Lizenz), siehe `LICENSE`.
