@@ -1,6 +1,6 @@
 // solutions: "only": der Aufgabentext entfällt, @label-Verweise auf Aufgaben brechen nicht ab.
 // erwartet: Lösung 1: Titel
-// erwartet: Siehe 1
+// erwartet: Siehe Aufgabe 1
 // nicht: Aufgabentext
 #import "@preview/mm-aufgaben:0.5.0": *
 #set-options(solutions: "only")
