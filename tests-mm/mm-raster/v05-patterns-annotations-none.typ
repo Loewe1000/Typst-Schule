@@ -1,5 +1,5 @@
 // mm-raster 0.5.0: ein Zeichenblock ohne Elemente (none) und stroke: auto
-// laufen wie in 0.0.2 und zeichnen das Feld unverändert.
+// zeichnen das Feld unverändert.
 // erwartet: Leer A
 // erwartet: Bedingt B
 // erwartet: Ende
